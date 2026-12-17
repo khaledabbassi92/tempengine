@@ -1,0 +1,1648 @@
+{
+  "id": "the_demon",
+  "title": "THE DEMON",
+  "start": "wake",
+  "scenes": {
+    "wake": {
+      "background": "hospital.jpg",
+      "ambience": [
+        "drone",
+        "wind"
+      ],
+      "text": "You wake on a hospital floor beneath emergency lights. The beds are empty. Somewhere beyond the doors, a voice says your name. You do not remember giving it to anyone.",
+      "choices": [
+        {
+          "text": "Search the nurse station.",
+          "goto": "station",
+          "set": {
+            "fear": {
+              "add": 1
+            }
+          }
+        },
+        {
+          "text": "Follow the voice.",
+          "goto": "hall",
+          "set": {
+            "demon": {
+              "add": 1
+            }
+          },
+          "flags": [
+            "heard_voice"
+          ],
+          "presentation": {
+            "weight": "dread",
+            "hoverWhisper": "it already knows your voice",
+            "exitTransition": "iris_collapse"
+          }
+        },
+        {
+          "text": "Break a window and escape outside.",
+          "goto": "courtyard",
+          "set": {
+            "fear": {
+              "add": 2
+            },
+            "demon": {
+              "add": 1
+            }
+          }
+        }
+      ],
+      "presentation": {
+        "environment": "hospital",
+        "locationLabel": "WARD 04 — EMERGENCY",
+        "lighting": {
+          "mode": "emergency_strobe",
+          "strobeSpeed": 3.4,
+          "flashlightRadius": 245
+        },
+        "particles": "dust",
+        "camera": {
+          "drift": 1.1,
+          "breath": 0.016,
+          "dutch": -0.8
+        },
+        "transitionIn": "phosphor_burn",
+        "hiddenDetail": "Something stands behind the far ward glass.",
+        "textFx": {
+          "mode": "typewriter",
+          "speed": 1.5,
+          "pulseWords": [
+            "name"
+          ]
+        },
+        "audioFx": {
+          "filterFreq": 9500,
+          "reverbMix": 0.18
+        },
+        "cues": [
+          {
+            "atReveal": 0.55,
+            "sound": "footsteps",
+            "pan": 0.7,
+            "volume": 0.65
+          }
+        ]
+      }
+    },
+    "station": {
+      "background": "nurse_station.jpg",
+      "text": "The desk is overturned. A radio hisses beneath a dead monitor. In a drawer: a brass key and a photograph. The person in it has your face, but older.",
+      "choices": [
+        {
+          "text": "Take the key and photograph.",
+          "goto": "ward",
+          "give": [
+            "brass_key",
+            "photograph"
+          ],
+          "set": {
+            "trust": {
+              "add": 1
+            }
+          }
+        },
+        {
+          "text": "Answer the radio.",
+          "goto": "radio",
+          "give": [
+            "radio"
+          ]
+        },
+        {
+          "text": "Leave before something returns.",
+          "goto": "ward",
+          "set": {
+            "demon": {
+              "add": 1
+            }
+          }
+        }
+      ],
+      "presentation": {
+        "environment": "nurse_station",
+        "locationLabel": "CENTRAL NURSE STATION",
+        "lighting": {
+          "mode": "flicker_lamp",
+          "flashlightRadius": 255
+        },
+        "particles": "dust",
+        "transitionIn": "vhs_tear",
+        "hiddenDetail": "A brass key glints beside an older photograph.",
+        "textFx": {
+          "mode": "typewriter",
+          "speed": 1.7,
+          "corruptWords": [
+            "older"
+          ]
+        },
+        "cues": [
+          {
+            "atReveal": 0.45,
+            "sound": "static",
+            "pan": -0.4,
+            "volume": 0.45,
+            "glitch": 0.25
+          }
+        ]
+      }
+    },
+    "radio": {
+      "background": "nurse_station.jpg",
+      "speaker": "RADIO",
+      "text": "A woman whispers: 'It doesn't hunt bodies. It hunts the part of you that answers.' A second voice, exactly like yours, says: 'Don't let her finish.'",
+      "choices": [
+        {
+          "text": "Ask who she is.",
+          "goto": "ward",
+          "set": {
+            "trust": {
+              "add": 1
+            }
+          },
+          "flags": [
+            "radio_contact"
+          ]
+        },
+        {
+          "text": "Keep listening.",
+          "goto": "hall",
+          "set": {
+            "demon": {
+              "add": 1
+            }
+          },
+          "flags": [
+            "heard_voice"
+          ]
+        }
+      ],
+      "presentation": {
+        "environment": "nurse_station",
+        "locationLabel": "DEAD FREQUENCY",
+        "lighting": {
+          "mode": "uv_scan",
+          "flashlightRadius": 220
+        },
+        "particles": "static_motes",
+        "transitionIn": "static_cut",
+        "textFx": {
+          "mode": "signal_decode",
+          "speed": 1.6,
+          "pulseWords": [
+            "answers",
+            "finish"
+          ]
+        },
+        "audioFx": {
+          "filterType": "bandpass",
+          "filterFreq": 1450,
+          "reverbMix": 0.36,
+          "spatialOrbit": true
+        },
+        "cues": [
+          {
+            "atReveal": 0.5,
+            "sound": "whisper",
+            "pan": -0.6,
+            "volume": 0.7,
+            "glitch": 0.35
+          }
+        ]
+      }
+    },
+    "ward": {
+      "background": "hospital_hall.jpg",
+      "text": "A security monitor shows the corridor behind you. In the reflection, a tall figure stands close enough to touch your shoulder. In the real corridor, nobody is there.",
+      "choices": [
+        {
+          "text": "Go down the stairs.",
+          "goto": "stairs"
+        },
+        {
+          "text": "Search the isolation wing.",
+          "goto": "isolation",
+          "set": {
+            "fear": {
+              "add": 1
+            }
+          }
+        },
+        {
+          "text": "Go outside through the courtyard.",
+          "goto": "courtyard"
+        }
+      ],
+      "presentation": {
+        "environment": "hospital_hall",
+        "locationLabel": "MONITOR CORRIDOR",
+        "lighting": {
+          "mode": "flicker_lamp",
+          "flashlightRadius": 250
+        },
+        "particles": "dust",
+        "transitionIn": "fade",
+        "hiddenDetail": "In the monitor glass, a tall figure stands behind you.",
+        "textFx": {
+          "mode": "typewriter",
+          "speed": 1.65,
+          "pulseWords": [
+            "reflection",
+            "shoulder"
+          ]
+        },
+        "cues": [
+          {
+            "atReveal": 0.6,
+            "sound": "whisper",
+            "pan": -0.8,
+            "volume": 0.65,
+            "apparition": 0.9
+          }
+        ]
+      }
+    },
+    "hall": {
+      "background": "hospital_hall.jpg",
+      "speaker": "THE VOICE",
+      "text": "At the far end stands a shape wearing a patient's gown. Its head tilts too far. The voice comes from the ceiling: 'You came back for me.'",
+      "choices": [
+        {
+          "text": "Run into the stairwell.",
+          "goto": "stairs",
+          "set": {
+            "fear": {
+              "add": 1
+            },
+            "demon": {
+              "add": 1
+            }
+          }
+        },
+        {
+          "text": "Ask what it wants.",
+          "goto": "contact",
+          "flags": [
+            "spoke_to_demon"
+          ],
+          "set": {
+            "trust": {
+              "add": 1
+            }
+          }
+        },
+        {
+          "text": "Hide beneath the gurney.",
+          "goto": "under_bed",
+          "set": {
+            "fear": {
+              "add": 1
+            }
+          }
+        }
+      ],
+      "presentation": {
+        "environment": "hospital_hall",
+        "locationLabel": "EAST CORRIDOR",
+        "lighting": {
+          "mode": "flicker_lamp",
+          "flashlightRadius": 235
+        },
+        "particles": "dust",
+        "camera": {
+          "zoom": 1.04,
+          "breath": 0.02
+        },
+        "characterFx": {
+          "pose": "tilted",
+          "distance": 0.52,
+          "glitchOnBlink": true,
+          "eyeGlow": true
+        },
+        "audioFx": {
+          "heartbeatBpm": 74,
+          "spatialOrbit": true,
+          "reverbMix": 0.25
+        },
+        "transitionIn": "iris_collapse",
+        "textFx": {
+          "mode": "tremble",
+          "speed": 1.5,
+          "pulseWords": [
+            "ceiling",
+            "back"
+          ]
+        },
+        "cues": [
+          {
+            "atReveal": 0.65,
+            "sound": "voice_hum",
+            "pan": 0,
+            "volume": 0.6,
+            "glitch": 0.4
+          }
+        ]
+      }
+    },
+    "under_bed": {
+      "background": "hospital_hall.jpg",
+      "text": "Its feet stop beside your face. One hand slides beneath the gurney, palm upward. A hospital bracelet circles its wrist. Your name is printed on it.",
+      "choices": [
+        {
+          "text": "Take the bracelet.",
+          "goto": "stairs",
+          "give": [
+            "bracelet"
+          ],
+          "set": {
+            "demon": {
+              "add": 1
+            }
+          }
+        },
+        {
+          "text": "Hold your breath until it leaves.",
+          "goto": "stairs",
+          "set": {
+            "fear": {
+              "add": 1
+            }
+          }
+        },
+        {
+          "text": "Grab its hand.",
+          "goto": "contact",
+          "flags": [
+            "touched_demon"
+          ],
+          "set": {
+            "trust": {
+              "add": 2
+            }
+          },
+          "presentation": {
+            "weight": "forbidden",
+            "hoverWhisper": "cold fingers close around yours",
+            "exitTransition": "blood_veil",
+            "onChooseGlitch": 0.7
+          }
+        }
+      ],
+      "presentation": {
+        "environment": "hospital_hall",
+        "locationLabel": "BENEATH THE GURNEY",
+        "lighting": {
+          "mode": "flashlight_only",
+          "flashlightRadius": 195
+        },
+        "particles": "dust",
+        "camera": {
+          "zoom": 1.08,
+          "dutch": -2.4,
+          "breath": 0.026
+        },
+        "audioFx": {
+          "heartbeatBpm": 98,
+          "filterFreq": 1900,
+          "reverbMix": 0.3
+        },
+        "transitionIn": "shutter_slam",
+        "textFx": {
+          "mode": "whisper_fade",
+          "speed": 1.45,
+          "pulseWords": [
+            "bracelet",
+            "name"
+          ]
+        },
+        "cues": [
+          {
+            "atReveal": 0.4,
+            "sound": "footsteps",
+            "pan": -0.5,
+            "volume": 0.75
+          }
+        ]
+      }
+    },
+    "contact": {
+      "background": "demon_close.jpg",
+      "character": "demon.png",
+      "speaker": "THE DEMON",
+      "text": "It speaks with the voice of someone you loved. 'You promised to open the door.' Its face changes whenever you blink. It does not attack. It waits for you to remember.",
+      "choices": [
+        {
+          "text": "Tell it you remember nothing.",
+          "goto": "stairs",
+          "set": {
+            "fear": {
+              "add": 1
+            }
+          }
+        },
+        {
+          "text": "Promise to open the door.",
+          "goto": "chapel",
+          "flags": [
+            "promise"
+          ],
+          "set": {
+            "trust": {
+              "add": 2
+            }
+          }
+        },
+        {
+          "text": "Say its real name: Elias.",
+          "goto": "chapel",
+          "flags": [
+            "name_known"
+          ],
+          "set": {
+            "trust": {
+              "add": 1
+            }
+          },
+          "presentation": {
+            "weight": "echo",
+            "hoverWhisper": "Elias",
+            "exitTransition": "vhs_tear"
+          }
+        }
+      ],
+      "presentation": {
+        "environment": "demon_close",
+        "locationLabel": "THRESHOLD PRESENCE",
+        "lighting": {
+          "mode": "eclipse",
+          "flashlightRadius": 215
+        },
+        "particles": "embers",
+        "camera": {
+          "zoom": 1.06,
+          "breath": 0.024,
+          "shake": 0.6
+        },
+        "characterFx": {
+          "pose": "looming",
+          "distance": 0.16,
+          "glitchOnBlink": true,
+          "eyeGlow": true
+        },
+        "audioFx": {
+          "heartbeatBpm": 110,
+          "droneDetune": -175,
+          "spatialOrbit": true,
+          "reverbMix": 0.38
+        },
+        "transitionIn": "iris_collapse",
+        "textFx": {
+          "mode": "tremble",
+          "speed": 1.5,
+          "corruptWords": [
+            "face"
+          ],
+          "pulseWords": [
+            "door",
+            "remember"
+          ]
+        },
+        "cues": [
+          {
+            "atReveal": 0.55,
+            "sound": "voice_hum",
+            "pan": 0,
+            "volume": 0.8,
+            "glitch": 0.55
+          }
+        ]
+      }
+    },
+    "courtyard": {
+      "background": "courtyard.jpg",
+      "text": "Rain falls upward. Abandoned cars block the courtyard. A security guard pounds on the locked gate. Behind him, the darkness between the trees is moving.",
+      "choices": [
+        {
+          "text": "Help the guard.",
+          "goto": "guard",
+          "flags": [
+            "guard_saved"
+          ],
+          "set": {
+            "trust": {
+              "add": 1
+            }
+          }
+        },
+        {
+          "text": "Climb into the ambulance.",
+          "goto": "ambulance",
+          "give": [
+            "flare"
+          ]
+        },
+        {
+          "text": "Run for the tree line.",
+          "goto": "woods",
+          "set": {
+            "fear": {
+              "add": 2
+            },
+            "demon": {
+              "add": 1
+            }
+          }
+        }
+      ],
+      "presentation": {
+        "environment": "courtyard",
+        "locationLabel": "SOUTH COURTYARD",
+        "lighting": {
+          "mode": "searchlight",
+          "flashlightRadius": 245
+        },
+        "particles": "upward_rain",
+        "transitionIn": "vhs_tear",
+        "hiddenDetail": "Eyes watch from between the dark trees.",
+        "textFx": {
+          "mode": "typewriter",
+          "speed": 1.7,
+          "pulseWords": [
+            "upward"
+          ]
+        },
+        "cues": [
+          {
+            "atReveal": 0.5,
+            "sound": "thump",
+            "pan": 0.65,
+            "volume": 0.7
+          }
+        ]
+      }
+    },
+    "guard": {
+      "background": "courtyard.jpg",
+      "speaker": "GUARD",
+      "text": "The guard gives you a flare. 'It copies voices. Don't answer anyone calling from behind you. Especially me.'",
+      "choices": [
+        {
+          "text": "Take the flare and ask about the chapel.",
+          "goto": "woods",
+          "give": [
+            "flare"
+          ],
+          "set": {
+            "trust": {
+              "add": 1
+            }
+          }
+        },
+        {
+          "text": "Demand the gate key.",
+          "goto": "gate",
+          "give": [
+            "gate_key"
+          ]
+        },
+        {
+          "text": "Leave him and run.",
+          "goto": "woods",
+          "set": {
+            "demon": {
+              "add": 1
+            }
+          }
+        }
+      ],
+      "presentation": {
+        "environment": "courtyard",
+        "locationLabel": "PERIMETER GATE",
+        "lighting": {
+          "mode": "flashlight_only",
+          "flashlightRadius": 230
+        },
+        "particles": "upward_rain",
+        "textFx": {
+          "mode": "typewriter",
+          "speed": 1.65,
+          "pulseWords": [
+            "behind"
+          ]
+        },
+        "cues": [
+          {
+            "atReveal": 0.72,
+            "sound": "whisper",
+            "pan": -0.85,
+            "volume": 0.6
+          }
+        ]
+      }
+    },
+    "ambulance": {
+      "background": "ambulance.jpg",
+      "text": "Inside the ambulance, a patient is strapped to the ceiling. A flare gun lies beneath the seat. The patient whispers: 'It can only cross a threshold when invited.'",
+      "choices": [
+        {
+          "text": "Take the flare gun.",
+          "goto": "gate",
+          "give": [
+            "flare"
+          ],
+          "flags": [
+            "threshold_clue"
+          ]
+        },
+        {
+          "text": "Cut the patient down.",
+          "goto": "patient",
+          "flags": [
+            "freed_patient"
+          ],
+          "set": {
+            "trust": {
+              "add": 2
+            }
+          }
+        },
+        {
+          "text": "Back away slowly.",
+          "goto": "gate",
+          "set": {
+            "fear": {
+              "add": 1
+            }
+          }
+        }
+      ],
+      "presentation": {
+        "environment": "ambulance",
+        "locationLabel": "AMBULANCE BAY 02",
+        "lighting": {
+          "mode": "emergency_strobe",
+          "strobeSpeed": 5,
+          "flashlightRadius": 220
+        },
+        "particles": "dust",
+        "camera": {
+          "dutch": 2.2,
+          "breath": 0.02
+        },
+        "hiddenDetail": "A flare gun rests beneath the steel bench.",
+        "transitionIn": "shutter_slam",
+        "textFx": {
+          "mode": "typewriter",
+          "speed": 1.6,
+          "pulseWords": [
+            "threshold",
+            "invited"
+          ]
+        }
+      }
+    },
+    "patient": {
+      "background": "ambulance.jpg",
+      "speaker": "PATIENT",
+      "text": "The patient falls, stands, and removes a face that was never theirs. Beneath it is a terrified woman. 'The chapel has the ledger. It wrote your name before you were born.'",
+      "choices": [
+        {
+          "text": "Ask her to come with you.",
+          "goto": "gate",
+          "flags": [
+            "patient_ally"
+          ],
+          "set": {
+            "trust": {
+              "add": 1
+            }
+          }
+        },
+        {
+          "text": "Memorize the location and leave.",
+          "goto": "gate",
+          "flags": [
+            "ledger_clue"
+          ]
+        }
+      ],
+      "presentation": {
+        "environment": "ambulance",
+        "locationLabel": "AMBULANCE INTERIOR",
+        "lighting": {
+          "mode": "emergency_strobe",
+          "strobeSpeed": 6.2,
+          "flashlightRadius": 210
+        },
+        "particles": "static_motes",
+        "textFx": {
+          "mode": "tremble",
+          "speed": 1.55,
+          "corruptWords": [
+            "face"
+          ]
+        },
+        "cues": [
+          {
+            "atReveal": 0.4,
+            "sound": "creak",
+            "pan": 0.2,
+            "volume": 0.7,
+            "glitch": 0.45
+          }
+        ]
+      }
+    },
+    "gate": {
+      "background": "gate.jpg",
+      "text": "The exit gate is chained. A service hatch opens into the drainage tunnel. The demon's silhouette appears in the guard tower window.",
+      "choices": [
+        {
+          "text": "Unlock the gate with the key.",
+          "goto": "woods",
+          "show_if": {
+            "has_item": "gate_key"
+          },
+          "set": {
+            "demon": {
+              "add": -1
+            }
+          }
+        },
+        {
+          "text": "Use the brass key on the control box.",
+          "goto": "tunnel",
+          "show_if": {
+            "has_item": "brass_key"
+          },
+          "flags": [
+            "power_restored"
+          ]
+        },
+        {
+          "text": "Force the service hatch.",
+          "goto": "tunnel",
+          "set": {
+            "fear": {
+              "add": 1
+            },
+            "demon": {
+              "add": 1
+            }
+          }
+        }
+      ],
+      "presentation": {
+        "environment": "gate",
+        "locationLabel": "CHAINED EXIT GATE",
+        "lighting": {
+          "mode": "flashlight_only",
+          "flashlightRadius": 240
+        },
+        "particles": "upward_rain",
+        "hiddenDetail": "A silhouette waits inside the guard tower window.",
+        "cues": [
+          {
+            "atReveal": 0.65,
+            "sound": "creak",
+            "pan": 0.5,
+            "volume": 0.55,
+            "apparition": 0.7
+          }
+        ]
+      }
+    },
+    "stairs": {
+      "background": "stairs.jpg",
+      "text": "The stairwell descends below the hospital. Scratches cover the walls: NOT A PRISON. A map points to the chapel and old isolation wing. Your phone vibrates with a message from your own number: 'I am already outside.'",
+      "choices": [
+        {
+          "text": "Go to the chapel.",
+          "goto": "chapel",
+          "set": {
+            "demon": {
+              "add": 1
+            }
+          }
+        },
+        {
+          "text": "Search the isolation wing.",
+          "goto": "isolation",
+          "set": {
+            "fear": {
+              "add": 1
+            }
+          }
+        },
+        {
+          "text": "Climb to the roof.",
+          "goto": "roof"
+        }
+      ],
+      "presentation": {
+        "environment": "stairs",
+        "locationLabel": "SUB-BASEMENT STAIRWELL",
+        "lighting": {
+          "mode": "flashlight_only",
+          "flashlightRadius": 215
+        },
+        "particles": "dust",
+        "hiddenDetail": "Scratched deeply into concrete: NOT A PRISON.",
+        "textFx": {
+          "mode": "typewriter",
+          "speed": 1.65,
+          "pulseWords": [
+            "outside"
+          ]
+        },
+        "cues": [
+          {
+            "atReveal": 0.82,
+            "sound": "buzz",
+            "pan": -0.3,
+            "volume": 0.65,
+            "glitch": 0.38
+          }
+        ]
+      }
+    },
+    "isolation": {
+      "background": "isolation.jpg",
+      "text": "Dozens of mirrors face the wall. One faces you. Your reflection is standing behind you, smiling. A metal box sits beneath it.",
+      "choices": [
+        {
+          "text": "Break the mirror.",
+          "goto": "chapel",
+          "flags": [
+            "mirror_broken"
+          ],
+          "set": {
+            "demon": {
+              "add": 1
+            }
+          }
+        },
+        {
+          "text": "Open the box.",
+          "goto": "chapel",
+          "give": [
+            "silver_thread"
+          ],
+          "flags": [
+            "found_thread"
+          ]
+        },
+        {
+          "text": "Turn every mirror around.",
+          "goto": "chapel",
+          "set": {
+            "fear": {
+              "add": 2
+            },
+            "trust": {
+              "add": 1
+            }
+          }
+        }
+      ],
+      "presentation": {
+        "environment": "isolation",
+        "locationLabel": "ISOLATION WING — MIRRORS",
+        "lighting": {
+          "mode": "uv_scan",
+          "flashlightRadius": 225
+        },
+        "particles": "dust",
+        "transitionIn": "iris_collapse",
+        "hiddenDetail": "Your reflection stands behind you, smiling.",
+        "textFx": {
+          "mode": "whisper_fade",
+          "speed": 1.5,
+          "pulseWords": [
+            "smiling"
+          ]
+        },
+        "cues": [
+          {
+            "atReveal": 0.55,
+            "sound": "whisper",
+            "pan": 0.15,
+            "volume": 0.75,
+            "apparition": 0.9,
+            "glitch": 0.4
+          }
+        ]
+      }
+    },
+    "tunnel": {
+      "background": "tunnel.jpg",
+      "text": "The drainage tunnel smells of wet earth. A child's voice counts your footsteps from inside the wall. You find a maintenance map marked with a route to the chapel crypt.",
+      "choices": [
+        {
+          "text": "Follow the map to the crypt.",
+          "goto": "crypt",
+          "give": [
+            "map"
+          ]
+        },
+        {
+          "text": "Climb out into the woods.",
+          "goto": "woods",
+          "set": {
+            "demon": {
+              "add": 1
+            }
+          }
+        },
+        {
+          "text": "Call back to the child.",
+          "goto": "hall",
+          "set": {
+            "fear": {
+              "add": 2
+            },
+            "demon": {
+              "add": 1
+            }
+          }
+        }
+      ],
+      "presentation": {
+        "environment": "tunnel",
+        "locationLabel": "DRAINAGE TUNNEL",
+        "lighting": {
+          "mode": "flashlight_only",
+          "flashlightRadius": 210
+        },
+        "particles": "spores",
+        "audioFx": {
+          "filterType": "lowpass",
+          "filterFreq": 1650,
+          "reverbMix": 0.42
+        },
+        "transitionIn": "shutter_slam",
+        "hiddenDetail": "Tally marks cover the wet masonry.",
+        "cues": [
+          {
+            "atReveal": 0.45,
+            "sound": "footsteps",
+            "pan": -0.55,
+            "volume": 0.7
+          }
+        ]
+      }
+    },
+    "woods": {
+      "background": "woods.jpg",
+      "text": "The trees lean toward you. Hospital windows glow like watchful eyes. A chapel bell rings once, though the chapel has no bell tower.",
+      "choices": [
+        {
+          "text": "Follow the bell.",
+          "goto": "chapel"
+        },
+        {
+          "text": "Hide in the ranger hut.",
+          "goto": "hut"
+        },
+        {
+          "text": "Use the flare to mark the path.",
+          "goto": "chapel",
+          "show_if": {
+            "has_item": "flare"
+          },
+          "set": {
+            "demon": {
+              "add": -1
+            }
+          }
+        }
+      ],
+      "presentation": {
+        "environment": "woods",
+        "locationLabel": "TREE LINE",
+        "lighting": {
+          "mode": "flashlight_only",
+          "flashlightRadius": 230
+        },
+        "particles": "spores",
+        "hiddenDetail": "Every hospital window burns like a watchful eye.",
+        "cues": [
+          {
+            "atReveal": 0.6,
+            "sound": "wind",
+            "pan": 0.3,
+            "volume": 0.6
+          }
+        ]
+      }
+    },
+    "hut": {
+      "background": "hut.jpg",
+      "text": "The hut contains a cassette recorder. The tape is labelled with tomorrow's date. On playback, you hear yourself begging someone not to open a door.",
+      "choices": [
+        {
+          "text": "Take the tape.",
+          "goto": "chapel",
+          "give": [
+            "cassette"
+          ],
+          "flags": [
+            "heard_tape"
+          ]
+        },
+        {
+          "text": "Burn the hut.",
+          "goto": "chapel",
+          "set": {
+            "demon": {
+              "add": 1
+            },
+            "fear": {
+              "add": 1
+            }
+          }
+        },
+        {
+          "text": "Wait for daylight.",
+          "goto": "roof",
+          "set": {
+            "fear": {
+              "add": 1
+            }
+          }
+        }
+      ],
+      "presentation": {
+        "environment": "hut",
+        "locationLabel": "RANGER HUT",
+        "lighting": {
+          "mode": "candlelight",
+          "flashlightRadius": 225
+        },
+        "particles": "dust",
+        "audioFx": {
+          "filterType": "bandpass",
+          "filterFreq": 1550,
+          "reverbMix": 0.28
+        },
+        "hiddenDetail": "Cassette label: TOMORROW.",
+        "textFx": {
+          "mode": "signal_decode",
+          "speed": 1.5,
+          "pulseWords": [
+            "door"
+          ]
+        },
+        "cues": [
+          {
+            "atReveal": 0.55,
+            "sound": "static",
+            "pan": 0.25,
+            "volume": 0.6,
+            "glitch": 0.32
+          }
+        ]
+      }
+    },
+    "roof": {
+      "background": "roof.jpg",
+      "text": "A helicopter light crosses the clouds, then turns toward the hospital. The pilot's voice comes over your phone: 'We can take one. Tell me which one.'",
+      "choices": [
+        {
+          "text": "Tell them to take the patient.",
+          "goto": "rescue",
+          "show_if": {
+            "has_flag": "patient_ally"
+          }
+        },
+        {
+          "text": "Tell them to take you.",
+          "goto": "rescue",
+          "set": {
+            "trust": {
+              "add": -1
+            }
+          }
+        },
+        {
+          "text": "Tell them to leave. You need the crypt.",
+          "goto": "crypt",
+          "set": {
+            "demon": {
+              "add": 1
+            }
+          }
+        }
+      ],
+      "presentation": {
+        "environment": "roof",
+        "locationLabel": "HOSPITAL ROOFTOP",
+        "lighting": {
+          "mode": "searchlight",
+          "flashlightRadius": 250
+        },
+        "particles": "upward_rain",
+        "audioFx": {
+          "heartbeatBpm": 84,
+          "reverbMix": 0.24
+        },
+        "transitionIn": "vhs_tear"
+      }
+    },
+    "rescue": {
+      "background": "roof.jpg",
+      "text": "The helicopter lowers a ladder. Every seat in the cabin is occupied by someone wearing your face. The pilot asks which one is real.",
+      "choices": [
+        {
+          "text": "Show the photograph.",
+          "goto": "ending_escape",
+          "show_if": {
+            "has_item": "photograph"
+          }
+        },
+        {
+          "text": "Show the bracelet.",
+          "goto": "ending_cycle",
+          "show_if": {
+            "has_item": "bracelet"
+          }
+        },
+        {
+          "text": "Jump back to the roof.",
+          "goto": "crypt",
+          "set": {
+            "fear": {
+              "add": 2
+            }
+          }
+        }
+      ],
+      "presentation": {
+        "environment": "roof",
+        "locationLabel": "EXTRACTION CABIN",
+        "lighting": {
+          "mode": "searchlight",
+          "flashlightRadius": 240
+        },
+        "particles": "upward_rain",
+        "camera": {
+          "shake": 1.1
+        },
+        "textFx": {
+          "mode": "tremble",
+          "speed": 1.55,
+          "corruptWords": [
+            "real"
+          ]
+        },
+        "cues": [
+          {
+            "atReveal": 0.5,
+            "sound": "thump",
+            "pan": 0,
+            "volume": 0.85,
+            "glitch": 0.55
+          }
+        ]
+      }
+    },
+    "chapel": {
+      "background": "chapel.jpg",
+      "text": "The chapel doors stand open. Candles burn underwater in the font. A ledger rests on the altar, its pages filled with names crossed out in your handwriting.",
+      "choices": [
+        {
+          "text": "Read the ledger.",
+          "goto": "crypt",
+          "give": [
+            "ledger"
+          ],
+          "flags": [
+            "read_ledger"
+          ],
+          "set": {
+            "fear": {
+              "add": 1
+            }
+          }
+        },
+        {
+          "text": "Burn the ledger.",
+          "goto": "crypt",
+          "flags": [
+            "ledger_burned"
+          ],
+          "set": {
+            "demon": {
+              "add": 2
+            }
+          }
+        },
+        {
+          "text": "Wait for the woman on the radio.",
+          "goto": "woman",
+          "show_if": {
+            "has_flag": "radio_contact"
+          }
+        }
+      ],
+      "presentation": {
+        "environment": "chapel",
+        "locationLabel": "SUBMERGED CHAPEL",
+        "lighting": {
+          "mode": "candlelight",
+          "flashlightRadius": 245
+        },
+        "particles": "embers",
+        "audioFx": {
+          "reverbMix": 0.4,
+          "filterFreq": 6800
+        },
+        "transitionIn": "blood_veil",
+        "hiddenDetail": "Candles burn steadily beneath the water.",
+        "textFx": {
+          "mode": "whisper_fade",
+          "speed": 1.55,
+          "pulseWords": [
+            "handwriting"
+          ]
+        }
+      }
+    },
+    "woman": {
+      "background": "chapel.jpg",
+      "speaker": "WOMAN",
+      "text": "A woman steps from the confessional. 'Elias was your brother. You asked the thing to bring him back. It did. But it needed a door, and you became the door.'",
+      "choices": [
+        {
+          "text": "Believe her. Ask how to close it.",
+          "goto": "crypt",
+          "flags": [
+            "truth_known"
+          ],
+          "set": {
+            "trust": {
+              "add": 2
+            }
+          }
+        },
+        {
+          "text": "Accuse her of lying.",
+          "goto": "crypt",
+          "set": {
+            "fear": {
+              "add": 1
+            }
+          }
+        },
+        {
+          "text": "Ask where Elias is now.",
+          "goto": "crypt",
+          "flags": [
+            "truth_known",
+            "name_known"
+          ]
+        }
+      ],
+      "presentation": {
+        "environment": "chapel",
+        "locationLabel": "CONFESSIONAL",
+        "lighting": {
+          "mode": "candlelight",
+          "flashlightRadius": 230
+        },
+        "particles": "embers",
+        "characterFx": {
+          "pose": "standing",
+          "distance": 0.36,
+          "eyeGlow": false
+        },
+        "textFx": {
+          "mode": "typewriter",
+          "speed": 1.5,
+          "pulseWords": [
+            "Elias",
+            "door"
+          ]
+        }
+      }
+    },
+    "crypt": {
+      "background": "crypt.jpg",
+      "character": "demon.png",
+      "speaker": "ELIAS",
+      "text": "Below the altar, the demon waits beside a sealed stone door. 'I did everything you asked,' it says. 'You only hate the shape of the answer.' Three locks mark the door: memory, blood, invitation.",
+      "choices": [
+        {
+          "text": "Use the silver thread to bind the lock.",
+          "goto": "finale",
+          "show_if": {
+            "has_item": "silver_thread"
+          },
+          "set": {
+            "demon": {
+              "add": -1
+            }
+          },
+          "flags": [
+            "bound_lock"
+          ]
+        },
+        {
+          "text": "Place the ledger on the altar.",
+          "goto": "finale",
+          "show_if": {
+            "has_item": "ledger"
+          },
+          "flags": [
+            "ledger_offered"
+          ]
+        },
+        {
+          "text": "Speak Elias's name and open the door.",
+          "goto": "finale",
+          "show_if": {
+            "has_flag": "name_known"
+          },
+          "set": {
+            "trust": {
+              "add": 2
+            }
+          },
+          "flags": [
+            "opened_door"
+          ]
+        },
+        {
+          "text": "Attack the demon with the flare.",
+          "goto": "finale",
+          "show_if": {
+            "has_item": "flare"
+          },
+          "set": {
+            "demon": {
+              "add": 2
+            },
+            "fear": {
+              "add": 1
+            }
+          },
+          "flags": [
+            "attacked_demon"
+          ]
+        },
+        {
+          "text": "Refuse the demon and descend into the dark.",
+          "goto": "finale",
+          "flags": [
+            "refused_offer"
+          ]
+        }
+      ],
+      "presentation": {
+        "environment": "crypt",
+        "locationLabel": "BENEATH THE ALTAR",
+        "lighting": {
+          "mode": "candlelight",
+          "flashlightRadius": 225
+        },
+        "particles": "embers",
+        "camera": {
+          "zoom": 1.03,
+          "breath": 0.022
+        },
+        "characterFx": {
+          "pose": "standing",
+          "distance": 0.22,
+          "glitchOnBlink": true,
+          "eyeGlow": true
+        },
+        "audioFx": {
+          "heartbeatBpm": 94,
+          "droneDetune": -135,
+          "reverbMix": 0.42
+        },
+        "transitionIn": "blood_veil",
+        "hiddenDetail": "Three locks: Memory, Blood, Invitation."
+      }
+    },
+    "finale": {
+      "background": "door.jpg",
+      "jumpscare": true,
+      "speaker": "THE DEMON",
+      "text": "The stone door begins to breathe. Behind it, someone knocks in the rhythm you used as children. The demon kneels. 'Choose what you came here to do. Not what you were told to do.'",
+      "choices": [
+        {
+          "text": "Close the door with the silver thread.",
+          "goto": "ending_sealed",
+          "show_if": {
+            "has_flag": "bound_lock"
+          },
+          "presentation": {
+            "weight": "forbidden",
+            "exitTransition": "blood_veil",
+            "onChooseGlitch": 0.6
+          }
+        },
+        {
+          "text": "Trade your name for Elias.",
+          "goto": "ending_bargain",
+          "show_if": {
+            "has_flag": "truth_known"
+          },
+          "presentation": {
+            "weight": "forbidden",
+            "exitTransition": "blood_veil",
+            "onChooseGlitch": 0.6
+          }
+        },
+        {
+          "text": "Open the door and embrace him.",
+          "goto": "ending_cycle",
+          "show_if": {
+            "has_flag": "opened_door"
+          },
+          "presentation": {
+            "weight": "forbidden",
+            "exitTransition": "blood_veil",
+            "onChooseGlitch": 0.6
+          }
+        },
+        {
+          "text": "Destroy the door.",
+          "goto": "ending_escape",
+          "show_if": {
+            "has_flag": "attacked_demon"
+          },
+          "presentation": {
+            "weight": "forbidden",
+            "exitTransition": "blood_veil",
+            "onChooseGlitch": 0.6
+          }
+        },
+        {
+          "text": "Offer the ledger and let the ward choose.",
+          "goto": "ending_escape",
+          "show_if": {
+            "has_flag": "ledger_offered"
+          },
+          "presentation": {
+            "weight": "forbidden",
+            "exitTransition": "blood_veil",
+            "onChooseGlitch": 0.6
+          }
+        },
+        {
+          "text": "Refuse every bargain and run.",
+          "goto": "ending_escape",
+          "show_if": {
+            "has_flag": "refused_offer"
+          },
+          "presentation": {
+            "weight": "forbidden",
+            "exitTransition": "blood_veil",
+            "onChooseGlitch": 0.6
+          }
+        }
+      ],
+      "presentation": {
+        "environment": "door",
+        "locationLabel": "THE SEALED THRESHOLD",
+        "lighting": {
+          "mode": "emergency_strobe",
+          "strobeSpeed": 5.5,
+          "flashlightRadius": 215
+        },
+        "particles": "embers",
+        "camera": {
+          "shake": 1.6,
+          "zoom": 1.05,
+          "breath": 0.028
+        },
+        "characterFx": {
+          "pose": "kneeling",
+          "distance": 0.28,
+          "glitchOnBlink": true,
+          "eyeGlow": true
+        },
+        "audioFx": {
+          "heartbeatBpm": 122,
+          "droneDetune": -210,
+          "spatialOrbit": true,
+          "reverbMix": 0.44
+        },
+        "transitionIn": "shutter_slam",
+        "textFx": {
+          "mode": "tremble",
+          "speed": 1.45,
+          "pulseWords": [
+            "breathe",
+            "Choose"
+          ]
+        },
+        "cues": [
+          {
+            "atReveal": 0.35,
+            "sound": "thump",
+            "pan": 0,
+            "volume": 0.9,
+            "flash": "#680909",
+            "glitch": 0.7
+          }
+        ]
+      }
+    },
+    "ending_sealed": {
+      "background": "ending_sealed.jpg",
+      "ending": {
+        "title": "THE QUIET",
+        "description": "You bind the threshold. Elias stops knocking. The demon is trapped beyond it, but your reflection keeps looking toward the door."
+      },
+      "text": "The silver thread tightens. The door seals. For the first time, the hospital is silent. You leave at dawn. In every window, your reflection is still standing below.",
+      "presentation": {
+        "environment": "ending_sealed",
+        "locationLabel": "ENDING I — DAWN",
+        "lighting": {
+          "mode": "dawn_wash",
+          "flashlightRadius": 320
+        },
+        "particles": "ash",
+        "transitionIn": "iris_collapse",
+        "audioFx": {
+          "filterFreq": 14000,
+          "reverbMix": 0.3,
+          "heartbeatBpm": 0
+        }
+      }
+    },
+    "ending_bargain": {
+      "background": "ending_bargain.jpg",
+      "ending": {
+        "title": "A NAME FOR A NAME",
+        "description": "You give up the name that made you human. Elias returns, but the world forgets you ever existed."
+      },
+      "text": "The demon accepts. Elias walks into the morning. Nobody recognizes you. Your own mother looks straight through you. Somewhere behind the walls, a new voice begins to learn your name.",
+      "presentation": {
+        "environment": "ending_bargain",
+        "locationLabel": "ENDING II — FORGOTTEN",
+        "lighting": {
+          "mode": "dawn_wash",
+          "flashlightRadius": 290
+        },
+        "particles": "ash",
+        "transitionIn": "phosphor_burn",
+        "audioFx": {
+          "filterType": "lowpass",
+          "filterFreq": 2600,
+          "reverbMix": 0.4
+        }
+      }
+    },
+    "ending_cycle": {
+      "background": "ending_cycle.jpg",
+      "ending": {
+        "title": "THE DOOR WAS YOU",
+        "description": "You open the threshold. Elias returns wearing your face. The outbreak begins again somewhere else."
+      },
+      "text": "The door opens inward. Elias steps through and touches your cheek. You understand too late: the thing that came back was never your brother. The lights go out.",
+      "presentation": {
+        "environment": "ending_cycle",
+        "locationLabel": "ENDING III — THE DOOR",
+        "lighting": {
+          "mode": "eclipse",
+          "flashlightRadius": 160
+        },
+        "particles": "embers",
+        "transitionIn": "blood_veil",
+        "audioFx": {
+          "heartbeatBpm": 112,
+          "droneDetune": -240,
+          "reverbMix": 0.45
+        }
+      }
+    },
+    "ending_escape": {
+      "background": "ending_escape.jpg",
+      "ending": {
+        "title": "NO ONE LEFT BEHIND",
+        "description": "You destroy the threshold and escape the ward. The demon loses its doorway, but the cost follows you home."
+      },
+      "text": "The stone fractures. The demon screams in a voice made from every person it borrowed. You reach the road as the sun rises. Your phone rings. It is you, calling from inside the hospital.",
+      "presentation": {
+        "environment": "ending_escape",
+        "locationLabel": "ENDING IV — THE ROAD",
+        "lighting": {
+          "mode": "dawn_wash",
+          "flashlightRadius": 300
+        },
+        "particles": "dust",
+        "transitionIn": "vhs_tear",
+        "audioFx": {
+          "filterFreq": 11000,
+          "reverbMix": 0.25
+        }
+      }
+    }
+  }
+}
