@@ -36,7 +36,6 @@ export class PostFX {
   private flashColor = 'rgba(180, 20, 20, 1)';
 
   constructor() {
-    // 6 precomputed 3x upscaled sparse film grain layers
     const lw = Math.floor(this.w / 3) + 1;
     const lh = Math.floor(this.h / 3);
     for (let f = 0; f < 6; f++) {
@@ -61,7 +60,6 @@ export class PostFX {
       this.grainCanvases.push(full);
     }
 
-    // CRT scanlines
     this.scanCanvas = createOffscreenCanvas(this.w, this.h);
     const scCtx = this.scanCanvas.getContext('2d')!;
     scCtx.fillStyle = 'rgba(0, 0, 0, 0.14)';
@@ -129,7 +127,6 @@ export class PostFX {
   }
 
   public apply(ctx: CanvasRenderingContext2D): void {
-    // VHS horizontal tearing + RGB chromatic fringes
     if (this.glitchT > 0 && this.bands.length > 0) {
       this.tearCtx.clearRect(0, 0, this.w, this.h);
       this.tearCtx.drawImage(ctx.canvas, 0, 0);
@@ -147,7 +144,6 @@ export class PostFX {
           ctx.drawImage(this.tearBuffer, band.dx + this.w, 0);
         }
 
-        // Red / cyan chromatic split
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 0.24 * Math.min(1.4, this.glitchStrength);
         ctx.fillStyle = 'rgba(210, 25, 25, 1)';
@@ -160,7 +156,6 @@ export class PostFX {
       }
     }
 
-    // VHS tracking bar
     if (this.trackT >= 0 && !this.reducedMotion) {
       const y = Math.floor(this.trackT * (this.h + 40)) - 20;
       if (y >= 0 && y < this.h - 18) {
@@ -175,7 +170,6 @@ export class PostFX {
       }
     }
 
-    // Film grain
     let idx = this.rng.randrange(this.grainCanvases.length);
     if (idx === this.lastGrain) idx = (idx + 1) % this.grainCanvases.length;
     this.lastGrain = idx;
@@ -184,17 +178,14 @@ export class PostFX {
     ctx.drawImage(this.grainCanvases[idx], 0, 0);
     ctx.restore();
 
-    // Scanlines
     ctx.drawImage(this.scanCanvas, 0, 0);
 
-    // Scene dimming tied to flickering lights
     if (this.light < 0.995) {
       const dimAlpha = 0.22 * (1 - this.light);
       ctx.fillStyle = `rgba(0, 0, 0, ${dimAlpha.toFixed(3)})`;
       ctx.fillRect(0, 0, this.w, this.h);
     }
 
-    // Sudden crimson / emergency flash
     if (this.flashAlpha > 0.01) {
       ctx.save();
       ctx.globalAlpha = this.flashAlpha;

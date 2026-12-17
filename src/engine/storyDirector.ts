@@ -23,6 +23,10 @@ export interface StorySnapshot {
   hoverWhisper: string | null;
   subliminalText: string | null;
   savedFlash: boolean;
+  noticeText: string | null;
+  discoveredClues: Array<{ scene: string; detail: string }>;
+  hasHiddenClue: boolean;
+  currentClueFound: boolean;
 }
 
 export class StoryDirector {
@@ -46,7 +50,12 @@ export class StoryDirector {
   private subliminalText: string | null = null;
   private subliminalTimer = 0;
   private savedFlashTimer = 0;
+  private noticeText: string | null = null;
+  private noticeTimer = 0;
+  private discoveredClues: Array<{ scene: string; detail: string }> = [];
+  private discoveredSet = new Set<string>();
   private onExitToMenu: () => void;
+  private onRestartStory?: () => void;
   private onChange: () => void;
 
   constructor(
@@ -58,6 +67,7 @@ export class StoryDirector {
     saves: SaveManager,
     onExitToMenu: () => void,
     onChange: () => void,
+    onRestartStory?: () => void,
   ) {
     this.story = new Story(storyData);
     this.state = this.story.newState();
@@ -68,6 +78,7 @@ export class StoryDirector {
     this.saves = saves;
     this.onExitToMenu = onExitToMenu;
     this.onChange = onChange;
+    this.onRestartStory = onRestartStory;
 
     if (loaded) {
       const payload = this.saves.load();
@@ -102,7 +113,6 @@ export class StoryDirector {
 
     this.art.resetForScene(this.state.scene, scene, this.story.data.id);
 
-    // Sync ambience loops
     const ambience = (scene.ambience ?? []).slice(0, 2);
     const ambKey = ambience.join('|');
     if (ambience.length > 0 && ambKey !== this.activeAmbienceKey) {
@@ -117,7 +127,6 @@ export class StoryDirector {
       this.activeAmbienceKey = 'drone|wind';
     }
 
-    // Apply Web Audio DSP for this scene
     this.audio.setSceneAudioFx(scene.presentation?.audioFx ?? {}, threat);
 
     for (const s of scene.audio ?? []) {
@@ -207,11 +216,24 @@ export class StoryDirector {
       this.postfx.triggerGlitch(0.3, picked.presentation.onChooseGlitch);
     }
 
+    const prevThreat = this.story.demonLevel(this.state);
+    const gainedItems = (picked.give ?? []).map((item) => item.replace(/_/g, ' ').toUpperCase());
+
     this.transitions.start(
       () => {
         this.story.choose(this.state, index);
         this.saves.save(this.state, this.story.data.id);
         this.setupScenePresentation(false);
+        const newThreat = this.story.demonLevel(this.state);
+        if (gainedItems.length > 0) {
+          this.noticeText = `ACQUIRED: ${gainedItems.join(' · ')}`;
+          this.noticeTimer = 3.2;
+          this.onChange();
+        } else if (newThreat > prevThreat) {
+          this.noticeText = 'SOMETHING DRAWS CLOSER';
+          this.noticeTimer = 2.6;
+          this.onChange();
+        }
       },
       {
         out: exitStyle === 'static_cut' ? 0.16 : 0.42,
@@ -220,6 +242,15 @@ export class StoryDirector {
         style: exitStyle,
       },
     );
+  }
+
+  public restartStory(): void {
+    if (this.transitions.blocking) return;
+    if (this.onRestartStory) {
+      this.onRestartStory();
+    } else {
+      this.exitToMenu();
+    }
   }
 
   public exitToMenu(): void {
@@ -250,6 +281,12 @@ export class StoryDirector {
       if (choices.length > 0) {
         this.selectChoice((this.selectedChoice + 1) % choices.length);
       }
+    } else if (key === '1' || key === '2' || key === '3' || key === '4') {
+      const idx = Number(key) - 1;
+      if (!scene.ending && this.reveal >= 1 && idx < choices.length) {
+        this.selectChoice(idx);
+        this.choose(idx);
+      }
     } else if (key === 'Enter' || key === ' ') {
       if (scene.ending) {
         this.exitToMenu();
@@ -273,6 +310,14 @@ export class StoryDirector {
       if (this.savedFlashTimer === 0) this.onChange();
     }
 
+    if (this.noticeTimer > 0) {
+      this.noticeTimer = Math.max(0, this.noticeTimer - dt);
+      if (this.noticeTimer === 0) {
+        this.noticeText = null;
+        this.onChange();
+      }
+    }
+
     if (this.subliminalTimer > 0) {
       this.subliminalTimer -= dt;
       if (this.subliminalTimer <= 0) {
@@ -281,7 +326,6 @@ export class StoryDirector {
       }
     }
 
-    // Fire data-driven scene cues
     const cues = scene.presentation?.cues ?? [];
     for (let i = 0; i < cues.length; i++) {
       if (this.firedCues.has(i)) continue;
@@ -302,13 +346,11 @@ export class StoryDirector {
       }
     }
 
-    // Continuous threat tick
     if (scene.threat_tick) {
       const val = this.state.variables.demon ?? 1;
       this.state.variables.demon = Math.min(5, val + dt * 0.02);
     }
 
-    // Peripheral apparition & distant dread scheduler
     const threat = this.story.demonLevel(this.state);
     this.presenceTimer -= dt;
     this.apparition = Math.max(0, this.apparition - dt);
@@ -325,7 +367,20 @@ export class StoryDirector {
     }
 
     this.art.setPointer(mouseX, mouseY);
+    const wasFound = this.discoveredSet.has(this.state.scene);
     this.art.update(dt, threat, scene);
+
+    if (!wasFound && this.art.secretDiscovered && scene.presentation?.hiddenDetail) {
+      this.discoveredSet.add(this.state.scene);
+      this.discoveredClues.push({
+        scene: scene.presentation.locationLabel ?? this.state.scene,
+        detail: scene.presentation.hiddenDetail,
+      });
+      this.noticeText = 'CLUE UNCOVERED BY LIGHT';
+      this.noticeTimer = 2.8;
+      this.audio.play('whisper', 0.42, 0.25);
+      this.onChange();
+    }
 
     if (Math.floor(prevReveal * 40) !== Math.floor(this.reveal * 40)) {
       this.onChange();
@@ -352,6 +407,10 @@ export class StoryDirector {
       hoverWhisper: this.hoveredChoice?.presentation?.hoverWhisper ?? null,
       subliminalText: this.subliminalText,
       savedFlash: this.savedFlashTimer > 0,
+      noticeText: this.noticeText,
+      discoveredClues: [...this.discoveredClues],
+      hasHiddenClue: Boolean(scene.presentation?.hiddenDetail),
+      currentClueFound: this.discoveredSet.has(this.state.scene),
     };
   }
 }

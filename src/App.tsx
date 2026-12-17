@@ -1,188 +1,235 @@
-import { useEffect, useRef, useState } from 'react';
-import storyJson from './data/the_demon.json';
+import React, { useEffect, useRef, useState } from 'react';
+import theDemonRaw from './data/the_demon.json';
 import { AudioManager } from './engine/audioManager';
-import { INTERNAL_H as H, INTERNAL_W as W } from './engine/config';
+import { INTERNAL_H, INTERNAL_W } from './engine/config';
 import { PostFX } from './engine/postfx';
 import { SaveManager } from './engine/saveManager';
 import { SettingsManager } from './engine/settingsManager';
 import { StoryDirector, type StorySnapshot } from './engine/storyDirector';
 import type { StoryData } from './engine/storyRuntime';
 import { TransitionManager } from './engine/transitionManager';
-import { AtmosphereBackdrop } from './ui/menuBackground';
-import {
-  type CanvasMenuScene,
-  CreditsMenuScene,
-  MainMenuScene,
-  type SceneCallbacks,
-  SettingsMenuScene,
-} from './ui/menus';
+import { CreditsMenuScene, MainMenuScene, SettingsMenuScene } from './ui/menus';
 import { StoryOverlay } from './ui/StoryOverlay';
 
-type AppMode = 'boot' | 'menu' | 'story' | 'quit';
+type ScreenMode = 'main' | 'settings' | 'credits' | 'story' | 'exited';
+
+const STORY_DATA = theDemonRaw as unknown as StoryData;
 
 export default function App() {
-  const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [mode, setMode] = useState<ScreenMode>('main');
+  const modeRef = useRef<ScreenMode>('main');
+  const [storySnapshot, setStorySnapshot] = useState<StorySnapshot | null>(null);
+  const [audioMuted, setAudioMuted] = useState(false);
 
-  const [mode, setMode] = useState<AppMode>('boot');
-  const [bootText, setBootText] = useState('waking something up');
-  const [bootProgress, setBootProgress] = useState(0);
-  const [storySnap, setStorySnap] = useState<StorySnapshot | null>(null);
-  const [reducedMotion, setReducedMotion] = useState(false);
+  const directorRef = useRef<StoryDirector | null>(null);
+  const audioRef = useRef<AudioManager | null>(null);
+  const reenterRef = useRef<(() => void) | null>(null);
 
-  const runtimeRef = useRef<{
-    settings: SettingsManager;
-    saves: SaveManager;
-    audio: AudioManager;
-    postfx: PostFX;
-    transitions: TransitionManager;
-    backdrop: AtmosphereBackdrop;
-    menuScene: CanvasMenuScene | null;
-    storyDirector: StoryDirector | null;
-    mode: AppMode;
-    mouseX: number;
-    mouseY: number;
-  } | null>(null);
+  const mouseRef = useRef({ x: INTERNAL_W / 2, y: INTERNAL_H / 2 });
+
+  const handleToggleMute = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    void audio.unlock();
+    const muted = audio.toggleMute();
+    setAudioMuted(muted);
+  };
 
   useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
     const settings = new SettingsManager();
     const saves = new SaveManager();
     const audio = new AudioManager(settings.data);
+    audioRef.current = audio;
+
     const postfx = new PostFX();
     const transitions = new TransitionManager();
-    const backdrop = new AtmosphereBackdrop(audio);
 
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const initialReduced = Boolean(settings.data.reduced_motion || prefersReduced);
-    postfx.reducedMotion = initialReduced;
-    setReducedMotion(initialReduced);
+    postfx.reducedMotion = Boolean(settings.data.reduced_motion);
+    postfx.onGlitch = () => audio.play('static', 0.28);
 
-    postfx.onGlitch = () => {
-      audio.play('static', 0.24, -0.3 + Math.random() * 0.6);
+    void audio.preload();
+
+    const switchMode = (next: ScreenMode) => {
+      modeRef.current = next;
+      setMode(next);
     };
 
-    const state = {
-      settings,
-      saves,
-      audio,
-      postfx,
-      transitions,
-      backdrop,
-      menuScene: null as CanvasMenuScene | null,
-      storyDirector: null as StoryDirector | null,
-      mode: 'boot' as AppMode,
-      mouseX: W * 0.6,
-      mouseY: H * 0.5,
-    };
-    runtimeRef.current = state;
-
-    const applyFullscreen = (fs: boolean) => {
-      const el = containerRef.current ?? document.documentElement;
-      if (fs) {
-        el.requestFullscreen?.().catch(() => {});
-      } else if (document.fullscreenElement) {
-        document.exitFullscreen?.().catch(() => {});
-      }
-    };
-
-    const callbacks: SceneCallbacks = {
-      onNewGame: () => startStory(false),
-      onContinue: () => startStory(true),
-      onSettings: () => changeMenu(() => new SettingsMenuScene(audio, settings, callbacks)),
-      onCredits: () => changeMenu(() => new CreditsMenuScene(audio, callbacks)),
-      onMainMenu: () => changeMenu(() => new MainMenuScene(audio, saves, callbacks), 0.45, 0.65),
-      onQuit: () => {
-        audio.fadeOutAll(900);
-        transitions.start(
-          () => {
-            state.mode = 'quit';
-            state.menuScene = null;
-            setMode('quit');
-          },
-          { out: 0.9, inn: 0.4, style: 'phosphor_burn' },
-        );
-      },
-      onApplyFullscreen: applyFullscreen,
-    };
-
-    function changeMenu(factory: () => CanvasMenuScene, out = 0.35, inn = 0.55) {
-      transitions.start(
-        () => {
-          postfx.reducedMotion = Boolean(settings.data.reduced_motion || prefersReduced);
-          setReducedMotion(postfx.reducedMotion);
-          const next = factory();
-          state.menuScene = next;
-          state.storyDirector = null;
-          state.mode = 'menu';
-          setStorySnap(null);
-          setMode('menu');
-          next.onEnter();
-        },
-        { out, inn, style: 'fade' },
-      );
-    }
-
-    function startStory(loaded: boolean) {
-      audio.fadeOutAll(900);
-      if (!loaded) postfx.triggerGlitch(0.28, 0.9);
+    const startStory = (loadSave: boolean) => {
+      if (transitions.blocking) return;
+      audio.fadeOutAll(700);
       transitions.start(
         () => {
           const director = new StoryDirector(
-            storyJson as unknown as StoryData,
-            loaded,
+            STORY_DATA,
+            loadSave,
             audio,
             postfx,
             transitions,
             saves,
             () => {
-              state.storyDirector = null;
-              const menu = new MainMenuScene(audio, saves, callbacks);
-              state.menuScene = menu;
-              state.mode = 'menu';
-              setStorySnap(null);
-              setMode('menu');
-              menu.onEnter();
+              directorRef.current = null;
+              setStorySnapshot(null);
+              mainMenu.onEnter();
+              switchMode('main');
             },
             () => {
-              if (state.storyDirector) {
-                setStorySnap(state.storyDirector.snapshot());
-              }
+              setStorySnapshot(director.snapshot());
+            },
+            () => {
+              startStory(false);
             },
           );
-          state.storyDirector = director;
-          state.menuScene = null;
-          state.mode = 'story';
-          setMode('story');
+          directorRef.current = director;
           director.onEnter();
-          setStorySnap(director.snapshot());
+          setStorySnapshot(director.snapshot());
+          switchMode('story');
         },
-        { out: 0.9, inn: 1.1, style: loaded ? 'fade' : 'vhs_tear' },
+        { out: 0.65, inn: 0.85, style: 'iris_collapse' },
       );
-    }
+    };
 
-    // Preload procedural WAV assets, then enter Main Menu
-    let cancelled = false;
-    (async () => {
-      await audio.preload((_name, idx, total) => {
-        if (cancelled) return;
-        const frac = total > 0 ? idx / total : 1;
-        setBootProgress(frac);
-        if (frac > 0.7) setBootText('listening in the hall');
-      });
-      if (cancelled) return;
-      setBootProgress(1);
+    const callbacks = {
+      onNewGame: () => startStory(false),
+      onContinue: () => startStory(true),
+      onSettings: () => {
+        if (transitions.blocking) return;
+        transitions.start(
+          () => {
+            settingsMenu.onEnter();
+            switchMode('settings');
+          },
+          { out: 0.35, inn: 0.45, style: 'fade' },
+        );
+      },
+      onCredits: () => {
+        if (transitions.blocking) return;
+        transitions.start(
+          () => {
+            creditsMenu.onEnter();
+            switchMode('credits');
+          },
+          { out: 0.35, inn: 0.45, style: 'fade' },
+        );
+      },
+      onExit: () => {
+        if (transitions.blocking) return;
+        audio.fadeOutAll(750);
+        transitions.start(
+          () => {
+            directorRef.current = null;
+            setStorySnapshot(null);
+            switchMode('exited');
+          },
+          { out: 0.55, inn: 0.55, style: 'phosphor_burn' },
+        );
+      },
+      onBack: () => {
+        if (transitions.blocking) return;
+        postfx.reducedMotion = Boolean(settings.data.reduced_motion);
+        transitions.start(
+          () => {
+            mainMenu.onEnter();
+            switchMode('main');
+          },
+          { out: 0.35, inn: 0.45, style: 'fade' },
+        );
+      },
+    };
 
-      const main = new MainMenuScene(audio, saves, callbacks);
-      state.menuScene = main;
-      state.mode = 'menu';
-      setMode('menu');
-      main.onEnter();
-      transitions.fadeInFromBlack(2.0, 'fade');
-    })();
+    const mainMenu = new MainMenuScene(audio, saves, callbacks);
+    const settingsMenu = new SettingsMenuScene(audio, settings, callbacks);
+    const creditsMenu = new CreditsMenuScene(audio, callbacks);
 
-    // Main animation loop
+    reenterRef.current = () => {
+      if (transitions.blocking) return;
+      void audio.unlock();
+      transitions.start(
+        () => {
+          mainMenu.onEnter();
+          switchMode('main');
+        },
+        { out: 0.35, inn: 0.65, style: 'fade' },
+      );
+    };
+
+    mainMenu.onEnter();
+    transitions.fadeInFromBlack(1.4, 'fade');
+
+    const toCanvasCoords = (clientX: number, clientY: number): [number, number] => {
+      const rect = canvas.getBoundingClientRect();
+      const x = ((clientX - rect.left) / Math.max(1, rect.width)) * INTERNAL_W;
+      const y = ((clientY - rect.top) / Math.max(1, rect.height)) * INTERNAL_H;
+      return [x, y];
+    };
+
+    const unlockAudio = () => {
+      void audio.unlock();
+    };
+
+    const activeMenu = () => {
+      if (modeRef.current === 'settings') return settingsMenu;
+      if (modeRef.current === 'credits') return creditsMenu;
+      return mainMenu;
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      const [x, y] = toCanvasCoords(e.clientX, e.clientY);
+      mouseRef.current = { x, y };
+      if (modeRef.current !== 'story' && modeRef.current !== 'exited') {
+        activeMenu().handlePointerMove(x, y);
+      }
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      unlockAudio();
+      const [x, y] = toCanvasCoords(e.clientX, e.clientY);
+      mouseRef.current = { x, y };
+      if (modeRef.current !== 'story' && modeRef.current !== 'exited' && !transitions.blocking) {
+        activeMenu().handleClick(x, y);
+      }
+    };
+
+    const onPointerUp = () => {
+      if (modeRef.current !== 'story' && modeRef.current !== 'exited') {
+        activeMenu().handlePointerUp();
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      unlockAudio();
+      if (transitions.blocking) return;
+      if (e.key === 'm' || e.key === 'M') {
+        const muted = audio.toggleMute();
+        setAudioMuted(muted);
+        return;
+      }
+      if (e.key === 'F5' || e.key === ' ') {
+        e.preventDefault();
+      }
+      if (modeRef.current === 'exited') {
+        if (e.key === 'Enter' || e.key === ' ') {
+          reenterRef.current?.();
+        }
+        return;
+      }
+      if (modeRef.current === 'story') {
+        directorRef.current?.handleKey(e.key);
+      } else {
+        activeMenu().handleKey(e.key);
+      }
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('keydown', onKeyDown);
+
     let rafId = 0;
     let lastTime = performance.now();
 
@@ -190,205 +237,87 @@ export default function App() {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
 
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext('2d');
-      if (ctx) {
-        audio.update(dt);
-        transitions.update(dt);
+      const mx = mouseRef.current.x;
+      const my = mouseRef.current.y;
 
-        if (state.mode === 'menu' && state.menuScene) {
-          state.menuScene.update(dt);
-          if (state.menuScene.usesBackdrop) {
-            backdrop.update(dt, state.mouseX, state.mouseY);
-            postfx.light = backdrop.lightLevel;
-            backdrop.draw(ctx);
-          } else {
-            postfx.light = 1.0;
-            ctx.fillStyle = '#000000';
-            ctx.fillRect(0, 0, W, H);
-          }
-          state.menuScene.draw(ctx);
-        } else if (state.mode === 'story' && state.storyDirector) {
-          postfx.light = 1.0;
-          state.storyDirector.update(dt, state.mouseX, state.mouseY);
-          state.storyDirector.draw(ctx);
-        } else {
-          ctx.fillStyle = '#020203';
-          ctx.fillRect(0, 0, W, H);
-        }
+      postfx.reducedMotion = Boolean(settings.data.reduced_motion);
+      audio.update(dt);
+      transitions.update(dt);
+      postfx.update(dt);
 
-        postfx.update(dt);
-        postfx.apply(ctx);
-        transitions.draw(ctx);
+      ctx.clearRect(0, 0, INTERNAL_W, INTERNAL_H);
+
+      if (modeRef.current === 'exited') {
+        ctx.fillStyle = '#030304';
+        ctx.fillRect(0, 0, INTERNAL_W, INTERNAL_H);
+      } else if (modeRef.current === 'story' && directorRef.current) {
+        directorRef.current.update(dt, mx, my);
+        directorRef.current.draw(ctx);
+      } else {
+        const menu = activeMenu();
+        menu.update(dt, mx, my);
+        menu.draw(ctx);
       }
 
-      rafId = window.requestAnimationFrame(frame);
+      postfx.apply(ctx);
+      transitions.draw(ctx);
+
+      rafId = requestAnimationFrame(frame);
     };
 
-    rafId = window.requestAnimationFrame(frame);
-
-    // Global keyboard handler
-    const onKeyDown = (e: KeyboardEvent) => {
-      audio.unlock();
-      if (e.key === 'F11') {
-        e.preventDefault();
-        settings.data.fullscreen = !settings.data.fullscreen;
-        settings.save();
-        applyFullscreen(settings.data.fullscreen);
-        return;
-      }
-      if (e.key === 'F5') e.preventDefault();
-
-      if (state.mode === 'quit') {
-        const menu = new MainMenuScene(audio, saves, callbacks);
-        state.menuScene = menu;
-        state.mode = 'menu';
-        setMode('menu');
-        menu.onEnter();
-        transitions.fadeInFromBlack(1.4, 'fade');
-        return;
-      }
-
-      if (transitions.blocking) return;
-      if (state.mode === 'menu' && state.menuScene) {
-        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
-          e.preventDefault();
-        }
-        state.menuScene.handleKey(e.key);
-      } else if (state.mode === 'story' && state.storyDirector) {
-        if (['ArrowUp', 'ArrowDown', ' '].includes(e.key)) {
-          e.preventDefault();
-        }
-        state.storyDirector.handleKey(e.key);
-      }
-    };
-
-    window.addEventListener('keydown', onKeyDown);
+    rafId = requestAnimationFrame(frame);
 
     return () => {
-      cancelled = true;
-      window.cancelAnimationFrame(rafId);
+      cancelAnimationFrame(rafId);
+      audio.fadeOutAll(150);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('keydown', onKeyDown);
-      audio.fadeOutAll(100);
     };
   }, []);
 
-  const toInternal = (clientX: number, clientY: number): [number, number] => {
-    const canvas = canvasRef.current;
-    if (!canvas) return [W / 2, H / 2];
-    const rect = canvas.getBoundingClientRect();
-    const x = ((clientX - rect.left) / Math.max(1, rect.width)) * W;
-    const y = ((clientY - rect.top) / Math.max(1, rect.height)) * H;
-    return [x, y];
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const rt = runtimeRef.current;
-    if (!rt) return;
-    const [px, py] = toInternal(e.clientX, e.clientY);
-    rt.mouseX = px;
-    rt.mouseY = py;
-    if (rt.mode === 'menu' && rt.menuScene && !rt.transitions.blocking) {
-      rt.menuScene.handleMouseMove(px, py);
-    }
-  };
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    const rt = runtimeRef.current;
-    if (!rt) return;
-    rt.audio.unlock();
-    const [px, py] = toInternal(e.clientX, e.clientY);
-    rt.mouseX = px;
-    rt.mouseY = py;
-
-    if (rt.mode === 'quit') {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-      return;
-    }
-
-    if (rt.mode === 'menu' && rt.menuScene && !rt.transitions.blocking) {
-      rt.menuScene.handleMouseDown(px, py);
-    }
-  };
-
-  const handlePointerUp = () => {
-    const rt = runtimeRef.current;
-    if (!rt) return;
-    if (rt.mode === 'menu' && rt.menuScene) {
-      rt.menuScene.handleMouseUp();
-    }
-  };
-
   return (
-    <div
-      ref={containerRef}
-      className="w-screen h-screen bg-black flex items-center justify-center overflow-hidden"
-    >
-      {/* 16:9 Letterboxed Stage */}
+    <main className="flex h-screen w-screen items-center justify-center bg-black overflow-hidden">
       <div
-        onPointerMove={handlePointerMove}
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-        className="relative aspect-video w-full max-w-full max-h-full"
-        style={{
-          width: 'min(100vw, calc(100vh * 16 / 9))',
-          height: 'min(100vh, calc(100vw * 9 / 16))',
-        }}
+        className={`relative w-full max-h-screen max-w-[177.78vh] aspect-video bg-[#040406] shadow-[0_0_80px_rgba(0,0,0,0.95)] ${
+          mode === 'story' ? 'cursor-crosshair' : ''
+        }`}
       >
         <canvas
           ref={canvasRef}
-          width={W}
-          height={H}
-          className="block w-full h-full"
+          width={INTERNAL_W}
+          height={INTERNAL_H}
+          className="block h-full w-full"
         />
 
-        {mode === 'boot' && (
-          <div className="absolute inset-0 bg-black flex flex-col items-center justify-center gap-3 pointer-events-none">
-            <span
-              className="text-xs tracking-[0.28em] text-[#8d857b] uppercase"
-              style={{ fontFamily: '"IBM Plex Mono", monospace' }}
-            >
-              {bootText}
-            </span>
-            <div className="w-60 h-[2px] bg-[#1a1816] overflow-hidden">
-              <div
-                className="h-full bg-[#9a2222] transition-all duration-150"
-                style={{ width: `${Math.round(bootProgress * 100)}%` }}
-              />
-            </div>
-          </div>
-        )}
-
-        {mode === 'story' && storySnap && (
+        {mode === 'story' && directorRef.current && storySnapshot && (
           <StoryOverlay
-            snapshot={storySnap}
-            reducedMotion={reducedMotion}
-            onSelectChoice={(idx) => runtimeRef.current?.storyDirector?.selectChoice(idx)}
-            onChoose={(idx) => runtimeRef.current?.storyDirector?.choose(idx)}
-            onSkipReveal={() => runtimeRef.current?.storyDirector?.skipReveal()}
-            onSave={() => runtimeRef.current?.storyDirector?.saveNow()}
-            onExitMenu={() => runtimeRef.current?.storyDirector?.exitToMenu()}
-            onClearHover={() => runtimeRef.current?.storyDirector?.clearHover()}
+            director={directorRef.current}
+            snapshot={storySnapshot}
+            audioMuted={audioMuted}
+            onToggleMute={handleToggleMute}
           />
         )}
 
-        {mode === 'quit' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 cursor-pointer">
-            <p
-              className="text-sm tracking-[0.24em] text-[#7a7268] uppercase"
-              style={{ fontFamily: '"Cinzel", Georgia, serif' }}
-            >
-              Signal lost
+        {mode === 'exited' && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/75 px-8 text-center">
+            <h1 className="font-['Cinzel',Georgia,serif] text-3xl tracking-[0.28em] text-[#dfd6c7] uppercase">
+              HOLLOW WARD SEALED
+            </h1>
+            <p className="mt-3 max-w-md font-['EB_Garamond',Georgia,serif] text-lg italic text-[#9c9487]">
+              Your case remains saved on this terminal. You may close this window or return inside.
             </p>
-            <p
-              className="text-xs tracking-[0.18em] text-[#4e4842] uppercase"
-              style={{ fontFamily: '"IBM Plex Mono", monospace' }}
+            <button
+              type="button"
+              onClick={() => reenterRef.current?.()}
+              className="mt-7 border border-[#96221e]/70 bg-[#5e1212]/25 px-7 py-2.5 font-['Cinzel',Georgia,serif] text-sm tracking-[0.22em] text-[#ece3d5] transition-colors hover:border-[#cc3932] hover:bg-[#821919]/40"
             >
-              Click or press any key to wake
-            </p>
+              RETURN TO MAIN MENU
+            </button>
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 }

@@ -56,16 +56,20 @@ export class SceneArtEngine {
   private darknessBuffer = createOffscreenCanvas(W, H);
   private particles: Particle[] = [];
   private particleMode: ParticleMode = 'dust';
-  private rng = new SeededRandom(9001);
 
   public secretDiscovered = false;
   private secretRevealAlpha = 0;
+  private secretSpotX = W * 0.5;
+  private secretSpotY = H * 0.42;
 
   public resetForScene(sceneKey: string, scene: StorySceneDef, storyId: string): void {
     const p = scene.presentation ?? {};
     const env = this.resolveEnvironment(sceneKey, scene);
     const cacheId = `${storyId}:${sceneKey}:${env}`;
 
+    const h = hashString(sceneKey);
+    this.secretSpotX = W * (0.28 + ((h % 100) / 100) * 0.44);
+    this.secretSpotY = H * (0.26 + (((h >>> 8) % 100) / 100) * 0.24);
     this.secretDiscovered = false;
     this.secretRevealAlpha = 0;
     this.blinkTimer = 3.2 + Math.random() * 3.5;
@@ -102,9 +106,7 @@ export class SceneArtEngine {
 
   private resolveEnvironment(sceneKey: string, scene: StorySceneDef): string {
     if (scene.presentation?.environment) return scene.presentation.environment;
-    if (scene.background) {
-      return scene.background.replace(/\.(jpg|jpeg|png|webp)$/i, '').toLowerCase();
-    }
+    if (scene.background) return scene.background.replace(/\.(jpg|jpeg|png|webp)$/i, '').toLowerCase();
     return sceneKey.toLowerCase();
   }
 
@@ -125,10 +127,7 @@ export class SceneArtEngine {
       this.particles.push({
         x: Math.random() * W,
         y: Math.random() * H,
-        vx:
-          mode === 'upward_rain'
-            ? -18 + Math.random() * 10
-            : -8 + Math.random() * 16,
+        vx: mode === 'upward_rain' ? -18 + Math.random() * 10 : -8 + Math.random() * 16,
         vy:
           mode === 'upward_rain'
             ? -(340 + Math.random() * 260)
@@ -155,14 +154,11 @@ export class SceneArtEngine {
     const secret = createOffscreenCanvas(sw, sh);
     const sctx = secret.getContext('2d')!;
 
-    const seed = hashString(env);
-    const rng = new SeededRandom(seed);
+    const rng = new SeededRandom(hashString(env));
 
-    const bgHex = p.palette?.bg ?? '#070a0b';
-    ctx.fillStyle = bgHex;
+    ctx.fillStyle = p.palette?.bg ?? '#070a0b';
     ctx.fillRect(0, 0, sw, sh);
 
-    // Subtle atmospheric radial gradient backdrop
     const atmos = ctx.createRadialGradient(sw * 0.52, sh * 0.42, 40, sw * 0.5, sh * 0.5, sw * 0.68);
     atmos.addColorStop(0, p.palette?.fog ?? 'rgba(28, 44, 42, 0.45)');
     atmos.addColorStop(0.55, 'rgba(10, 14, 15, 0.72)');
@@ -170,46 +166,44 @@ export class SceneArtEngine {
     ctx.fillStyle = atmos;
     ctx.fillRect(0, 0, sw, sh);
 
-    // Architectural painting per environment
     if (env.includes('hospital') && !env.includes('hall')) {
-      this.paintEmergencyWard(ctx, sctx, sw, sh, rng);
+      this.paintEmergencyWard(ctx, sctx, sw, sh);
     } else if (env.includes('nurse') || env.includes('station')) {
-      this.paintNurseStation(ctx, sctx, sw, sh, rng);
+      this.paintNurseStation(ctx, sctx, sw, sh);
     } else if (env.includes('hall') || env.includes('corridor')) {
-      this.paintHospitalHall(ctx, sctx, sw, sh, rng);
+      this.paintHospitalHall(ctx, sctx, sw, sh);
     } else if (env.includes('demon_close') || env.includes('contact')) {
-      this.paintDemonClose(ctx, sctx, sw, sh, rng);
+      this.paintDemonClose(ctx, sctx, sw, sh);
     } else if (env.includes('courtyard')) {
       this.paintCourtyard(ctx, sctx, sw, sh, rng);
     } else if (env.includes('ambulance')) {
-      this.paintAmbulance(ctx, sctx, sw, sh, rng);
+      this.paintAmbulance(ctx, sctx, sw, sh);
     } else if (env.includes('gate')) {
-      this.paintGate(ctx, sctx, sw, sh, rng);
+      this.paintGate(ctx, sctx, sw, sh);
     } else if (env.includes('stairs')) {
-      this.paintStairs(ctx, sctx, sw, sh, rng);
+      this.paintStairs(ctx, sctx, sw, sh);
     } else if (env.includes('isolation')) {
-      this.paintIsolation(ctx, sctx, sw, sh, rng);
+      this.paintIsolation(ctx, sctx, sw, sh);
     } else if (env.includes('tunnel')) {
-      this.paintTunnel(ctx, sctx, sw, sh, rng);
+      this.paintTunnel(ctx, sctx, sw, sh);
     } else if (env.includes('woods')) {
       this.paintWoods(ctx, sctx, sw, sh, rng);
     } else if (env.includes('hut')) {
-      this.paintHut(ctx, sctx, sw, sh, rng);
+      this.paintHut(ctx, sctx, sw, sh);
     } else if (env.includes('roof')) {
-      this.paintRoof(ctx, sctx, sw, sh, rng);
+      this.paintRoof(ctx, sctx, sw, sh);
     } else if (env.includes('chapel')) {
-      this.paintChapel(ctx, sctx, sw, sh, rng);
+      this.paintChapel(ctx, sctx, sw, sh);
     } else if (env.includes('crypt')) {
-      this.paintCrypt(ctx, sctx, sw, sh, rng);
+      this.paintCrypt(ctx, sctx, sw, sh);
     } else if (env.includes('door') || env.includes('finale')) {
-      this.paintStoneDoor(ctx, sctx, sw, sh, rng);
+      this.paintStoneDoor(ctx, sctx, sw, sh);
     } else if (env.includes('ending')) {
-      this.paintEnding(ctx, sctx, sw, sh, env, rng);
+      this.paintEnding(ctx, sctx, sw, sh, env);
     } else {
-      this.paintGenericCorridor(ctx, sctx, sw, sh, rng);
+      this.paintPerspectiveRoom(ctx, sw, sh, sw * 0.5, sh * 0.46, '#141a1a', '#111010', '#2b3432');
     }
 
-    // Organic grime & surface noise pass
     for (let i = 0; i < 420; i++) {
       const gx = rng.randrange(sw);
       const gy = rng.randrange(sh);
@@ -242,7 +236,6 @@ export class SceneArtEngine {
     const x1 = vpx + bw / 2;
     const y1 = vpy + bh / 2;
 
-    // Ceiling
     ctx.fillStyle = '#090c0c';
     ctx.beginPath();
     ctx.moveTo(0, 0);
@@ -252,7 +245,6 @@ export class SceneArtEngine {
     ctx.closePath();
     ctx.fill();
 
-    // Floor
     ctx.fillStyle = floorCol;
     ctx.beginPath();
     ctx.moveTo(0, sh);
@@ -262,7 +254,6 @@ export class SceneArtEngine {
     ctx.closePath();
     ctx.fill();
 
-    // Left / Right walls
     ctx.fillStyle = wallCol;
     ctx.beginPath();
     ctx.moveTo(0, 0);
@@ -280,11 +271,9 @@ export class SceneArtEngine {
     ctx.closePath();
     ctx.fill();
 
-    // Back wall
     ctx.fillStyle = '#0d1313';
     ctx.fillRect(x0, y0, bw, bh);
 
-    // Architectural perspective lines
     ctx.strokeStyle = trimCol;
     ctx.lineWidth = 2;
     ctx.strokeRect(x0, y0, bw, bh);
@@ -300,15 +289,8 @@ export class SceneArtEngine {
     ctx.stroke();
   }
 
-  private paintEmergencyWard(
-    ctx: CanvasRenderingContext2D,
-    sctx: CanvasRenderingContext2D,
-    sw: number,
-    sh: number,
-    rng: SeededRandom,
-  ): void {
+  private paintEmergencyWard(ctx: CanvasRenderingContext2D, sctx: CanvasRenderingContext2D, sw: number, sh: number): void {
     this.paintPerspectiveRoom(ctx, sw, sh, sw * 0.56, sh * 0.44, '#141e1d', '#11100f', '#22312e');
-    // Double hospital doors at far end
     const dx = sw * 0.56 - 78;
     const dy = sh * 0.44 - 75;
     ctx.fillStyle = '#1b2625';
@@ -317,13 +299,11 @@ export class SceneArtEngine {
     ctx.fillRect(dx + 14, dy + 22, 54, 62);
     ctx.fillRect(dx + 88, dy + 22, 54, 62);
 
-    // Empty hospital beds (silhouettes)
     for (const bx of [sw * 0.24, sw * 0.78]) {
       ctx.fillStyle = '#0a0d0e';
       ctx.fillRect(bx - 70, sh * 0.58, 140, 26);
       ctx.fillRect(bx - 64, sh * 0.53, 12, 65);
       ctx.fillRect(bx + 52, sh * 0.55, 10, 60);
-      // Hanging IV drip stand
       ctx.strokeStyle = '#1e2726';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -332,7 +312,6 @@ export class SceneArtEngine {
       ctx.stroke();
     }
 
-    // Secret hidden behind door glass: faint pale hand & eyes
     sctx.fillStyle = 'rgba(170, 195, 185, 0.45)';
     sctx.beginPath();
     sctx.ellipse(dx + 41, dy + 52, 12, 16, 0, 0, Math.PI * 2);
@@ -340,31 +319,21 @@ export class SceneArtEngine {
     sctx.fillStyle = 'rgba(190, 30, 30, 0.85)';
     sctx.fillRect(dx + 36, dy + 48, 3, 3);
     sctx.fillRect(dx + 44, dy + 48, 3, 3);
-    void rng;
   }
 
-  private paintNurseStation(
-    ctx: CanvasRenderingContext2D,
-    sctx: CanvasRenderingContext2D,
-    sw: number,
-    sh: number,
-    rng: SeededRandom,
-  ): void {
+  private paintNurseStation(ctx: CanvasRenderingContext2D, sctx: CanvasRenderingContext2D, sw: number, sh: number): void {
     this.paintPerspectiveRoom(ctx, sw, sh, sw * 0.48, sh * 0.45, '#131919', '#141210', '#242e2c');
-    // Overturned desk & cracked observation glass
     ctx.fillStyle = '#191d1c';
     ctx.fillRect(sw * 0.25, sh * 0.54, sw * 0.48, 145);
     ctx.strokeStyle = '#2e3836';
     ctx.lineWidth = 2;
     ctx.strokeRect(sw * 0.28, sh * 0.24, sw * 0.42, 195);
 
-    // Dead CRT monitor & radio box
     ctx.fillStyle = '#090b0c';
     ctx.fillRect(sw * 0.35, sh * 0.44, 98, 72);
     ctx.fillStyle = '#132422';
     ctx.fillRect(sw * 0.35 + 8, sh * 0.44 + 8, 82, 52);
 
-    // Radio unit with red LED
     ctx.fillStyle = '#1b1d1c';
     ctx.fillRect(sw * 0.56, sh * 0.48, 76, 40);
     ctx.fillStyle = '#c82828';
@@ -372,23 +341,14 @@ export class SceneArtEngine {
     ctx.arc(sw * 0.56 + 14, sh * 0.48 + 14, 3, 0, Math.PI * 2);
     ctx.fill();
 
-    // Hidden cracked photograph & brass key glint on drawer
     sctx.fillStyle = 'rgba(215, 185, 120, 0.7)';
     sctx.fillRect(sw * 0.48, sh * 0.58, 22, 8);
     sctx.fillStyle = 'rgba(210, 200, 185, 0.65)';
     sctx.fillRect(sw * 0.52, sh * 0.57, 30, 38);
-    void rng;
   }
 
-  private paintHospitalHall(
-    ctx: CanvasRenderingContext2D,
-    sctx: CanvasRenderingContext2D,
-    sw: number,
-    sh: number,
-    rng: SeededRandom,
-  ): void {
+  private paintHospitalHall(ctx: CanvasRenderingContext2D, sctx: CanvasRenderingContext2D, sw: number, sh: number): void {
     this.paintPerspectiveRoom(ctx, sw, sh, sw * 0.58, sh * 0.44, '#131d1b', '#141210', '#23322f');
-    // Side doors & floor tiles
     for (let i = 1; i <= 5; i++) {
       const k = i / 6;
       const lx = sw * 0.58 * k;
@@ -398,13 +358,11 @@ export class SceneArtEngine {
       ctx.lineTo(lx, sh * (0.85 - k * 0.25));
       ctx.stroke();
     }
-    // Security monitor reflection on right wall
     ctx.fillStyle = '#080b0b';
     ctx.fillRect(sw * 0.76, sh * 0.28, 130, 90);
     ctx.fillStyle = '#152523';
     ctx.fillRect(sw * 0.76 + 6, sh * 0.28 + 6, 118, 78);
 
-    // Hidden figure standing in monitor reflection
     sctx.fillStyle = 'rgba(5, 5, 7, 0.9)';
     sctx.beginPath();
     sctx.ellipse(sw * 0.76 + 65, sh * 0.28 + 32, 14, 19, 0, 0, Math.PI * 2);
@@ -413,16 +371,9 @@ export class SceneArtEngine {
     sctx.fillStyle = 'rgba(195, 25, 25, 0.9)';
     sctx.fillRect(sw * 0.76 + 59, sh * 0.28 + 29, 3, 3);
     sctx.fillRect(sw * 0.76 + 68, sh * 0.28 + 29, 3, 3);
-    void rng;
   }
 
-  private paintDemonClose(
-    ctx: CanvasRenderingContext2D,
-    sctx: CanvasRenderingContext2D,
-    sw: number,
-    sh: number,
-    rng: SeededRandom,
-  ): void {
+  private paintDemonClose(ctx: CanvasRenderingContext2D, sctx: CanvasRenderingContext2D, sw: number, sh: number): void {
     ctx.fillStyle = '#040405';
     ctx.fillRect(0, 0, sw, sh);
     const rad = ctx.createRadialGradient(sw * 0.5, sh * 0.42, 20, sw * 0.5, sh * 0.42, sw * 0.45);
@@ -431,34 +382,23 @@ export class SceneArtEngine {
     ctx.fillStyle = rad;
     ctx.fillRect(0, 0, sw, sh);
 
-    // Subtle shifting face contours in darkness
     sctx.strokeStyle = 'rgba(175, 40, 40, 0.4)';
     sctx.lineWidth = 2;
     sctx.beginPath();
     sctx.ellipse(sw * 0.5, sh * 0.4, 95, 130, 0, 0, Math.PI * 2);
     sctx.stroke();
-    void rng;
   }
 
-  private paintCourtyard(
-    ctx: CanvasRenderingContext2D,
-    sctx: CanvasRenderingContext2D,
-    sw: number,
-    sh: number,
-    rng: SeededRandom,
-  ): void {
-    // Storm sky
+  private paintCourtyard(ctx: CanvasRenderingContext2D, sctx: CanvasRenderingContext2D, sw: number, sh: number, rng: SeededRandom): void {
     const sky = ctx.createLinearGradient(0, 0, 0, sh * 0.65);
     sky.addColorStop(0, '#040709');
     sky.addColorStop(1, '#101a1c');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, sw, sh * 0.65);
 
-    // Wet asphalt
     ctx.fillStyle = '#0b0e10';
     ctx.fillRect(0, sh * 0.62, sw, sh * 0.38);
 
-    // Leaning dark trees along horizon
     ctx.fillStyle = '#040607';
     for (let i = 0; i < 24; i++) {
       const tx = (i / 23) * sw + rng.uniform(-18, 18);
@@ -471,12 +411,10 @@ export class SceneArtEngine {
       ctx.fill();
     }
 
-    // Abandoned car silhouettes
     ctx.fillStyle = '#080a0c';
     ctx.fillRect(sw * 0.14, sh * 0.57, 210, 62);
     ctx.fillRect(sw * 0.18, sh * 0.51, 120, 42);
 
-    // Hidden eyes between the trees
     sctx.fillStyle = 'rgba(205, 35, 35, 0.85)';
     sctx.beginPath();
     sctx.arc(sw * 0.78, sh * 0.48, 3, 0, Math.PI * 2);
@@ -484,18 +422,10 @@ export class SceneArtEngine {
     sctx.fill();
   }
 
-  private paintAmbulance(
-    ctx: CanvasRenderingContext2D,
-    sctx: CanvasRenderingContext2D,
-    sw: number,
-    sh: number,
-    rng: SeededRandom,
-  ): void {
+  private paintAmbulance(ctx: CanvasRenderingContext2D, sctx: CanvasRenderingContext2D, sw: number, sh: number): void {
     this.paintPerspectiveRoom(ctx, sw, sh, sw * 0.5, sh * 0.48, '#17191a', '#121314', '#2c3133');
-    // Rear double window frame looking out into night
     ctx.fillStyle = '#05080a';
     ctx.fillRect(sw * 0.36, sh * 0.28, sw * 0.28, 175);
-    // Straps hanging from ceiling
     ctx.strokeStyle = '#332d28';
     ctx.lineWidth = 4;
     for (const sx of [sw * 0.42, sw * 0.58]) {
@@ -504,28 +434,18 @@ export class SceneArtEngine {
       ctx.lineTo(sx + 8, sh * 0.34);
       ctx.stroke();
     }
-    // Flare gun glint under bench
     sctx.fillStyle = 'rgba(210, 80, 45, 0.8)';
     sctx.fillRect(sw * 0.65, sh * 0.74, 38, 14);
-    void rng;
   }
 
-  private paintGate(
-    ctx: CanvasRenderingContext2D,
-    sctx: CanvasRenderingContext2D,
-    sw: number,
-    sh: number,
-    rng: SeededRandom,
-  ): void {
+  private paintGate(ctx: CanvasRenderingContext2D, sctx: CanvasRenderingContext2D, sw: number, sh: number): void {
     ctx.fillStyle = '#050809';
     ctx.fillRect(0, 0, sw, sh);
-    // Guard tower silhouette
     ctx.fillStyle = '#0a0e10';
     ctx.fillRect(sw * 0.72, sh * 0.16, 110, 320);
     ctx.fillStyle = '#182422';
     ctx.fillRect(sw * 0.72 + 18, sh * 0.19, 74, 48);
 
-    // Chain-link bars
     ctx.strokeStyle = '#1e2426';
     ctx.lineWidth = 3;
     for (let x = 80; x < sw - 80; x += 48) {
@@ -534,32 +454,22 @@ export class SceneArtEngine {
       ctx.lineTo(x, sh * 0.86);
       ctx.stroke();
     }
-    // Silhouette in guard tower window
     sctx.fillStyle = 'rgba(5, 5, 6, 0.95)';
     sctx.beginPath();
     sctx.arc(sw * 0.72 + 55, sh * 0.19 + 22, 12, 0, Math.PI * 2);
     sctx.fill();
     sctx.fillRect(sw * 0.72 + 39, sh * 0.19 + 34, 32, 24);
-    void rng;
   }
 
-  private paintStairs(
-    ctx: CanvasRenderingContext2D,
-    sctx: CanvasRenderingContext2D,
-    sw: number,
-    sh: number,
-    rng: SeededRandom,
-  ): void {
+  private paintStairs(ctx: CanvasRenderingContext2D, sctx: CanvasRenderingContext2D, sw: number, sh: number): void {
     ctx.fillStyle = '#08090a';
     ctx.fillRect(0, 0, sw, sh);
-    // Concrete steps descending
     for (let i = 0; i < 12; i++) {
       const y = sh * 0.34 + i * 32;
       const w = sw * (0.3 + i * 0.05);
       ctx.fillStyle = `rgb(${22 - i}, ${22 - i}, ${24 - i})`;
       ctx.fillRect(sw * 0.5 - w / 2, y, w, 24);
     }
-    // Handrail
     ctx.strokeStyle = '#2c2f30';
     ctx.lineWidth = 5;
     ctx.beginPath();
@@ -567,7 +477,6 @@ export class SceneArtEngine {
     ctx.lineTo(sw * 0.42, sh * 0.34);
     ctx.stroke();
 
-    // Hidden wall graffiti revealed by flashlight: NOT A PRISON
     sctx.save();
     sctx.font = 'bold 28px "IBM Plex Mono", monospace';
     sctx.fillStyle = 'rgba(175, 32, 32, 0.78)';
@@ -575,29 +484,18 @@ export class SceneArtEngine {
     sctx.rotate(-0.07);
     sctx.fillText('NOT A PRISON', 0, 0);
     sctx.restore();
-    void rng;
   }
 
-  private paintIsolation(
-    ctx: CanvasRenderingContext2D,
-    sctx: CanvasRenderingContext2D,
-    sw: number,
-    sh: number,
-    rng: SeededRandom,
-  ): void {
+  private paintIsolation(ctx: CanvasRenderingContext2D, sctx: CanvasRenderingContext2D, sw: number, sh: number): void {
     this.paintPerspectiveRoom(ctx, sw, sh, sw * 0.5, sh * 0.46, '#131819', '#0e1112', '#263133');
-    // Mirrors along walls + central facing mirror
     ctx.fillStyle = '#090e10';
     ctx.fillRect(sw * 0.42, sh * 0.22, sw * 0.16, 220);
     ctx.strokeStyle = '#475557';
     ctx.lineWidth = 3;
     ctx.strokeRect(sw * 0.42, sh * 0.22, sw * 0.16, 220);
-
-    // Metal box beneath mirror
     ctx.fillStyle = '#1b2021';
     ctx.fillRect(sw * 0.46, sh * 0.62, 100, 44);
 
-    // Hidden smiling reflection behind player in the mirror
     sctx.fillStyle = 'rgba(190, 205, 200, 0.45)';
     sctx.beginPath();
     sctx.ellipse(sw * 0.5, sh * 0.36, 26, 36, 0, 0, Math.PI * 2);
@@ -607,19 +505,11 @@ export class SceneArtEngine {
     sctx.beginPath();
     sctx.arc(sw * 0.5, sh * 0.37, 13, 0.2, Math.PI - 0.2);
     sctx.stroke();
-    void rng;
   }
 
-  private paintTunnel(
-    ctx: CanvasRenderingContext2D,
-    sctx: CanvasRenderingContext2D,
-    sw: number,
-    sh: number,
-    rng: SeededRandom,
-  ): void {
+  private paintTunnel(ctx: CanvasRenderingContext2D, sctx: CanvasRenderingContext2D, sw: number, sh: number): void {
     ctx.fillStyle = '#040606';
     ctx.fillRect(0, 0, sw, sh);
-    // Concentric wet tunnel rings
     for (let i = 0; i < 12; i++) {
       const r = 460 - i * 34;
       ctx.strokeStyle = `rgba(38, 52, 50, ${0.18 + i * 0.03})`;
@@ -628,11 +518,9 @@ export class SceneArtEngine {
       ctx.arc(sw * 0.5, sh * 0.48, r, Math.PI, 0);
       ctx.stroke();
     }
-    // Wet reflection water line
     ctx.fillStyle = '#081011';
     ctx.fillRect(0, sh * 0.68, sw, sh * 0.32);
 
-    // Hidden tallies inside tunnel wall
     sctx.strokeStyle = 'rgba(165, 160, 150, 0.5)';
     sctx.lineWidth = 2;
     for (let i = 0; i < 15; i++) {
@@ -642,24 +530,15 @@ export class SceneArtEngine {
       sctx.lineTo(x, sh * 0.49);
       sctx.stroke();
     }
-    void rng;
   }
 
-  private paintWoods(
-    ctx: CanvasRenderingContext2D,
-    sctx: CanvasRenderingContext2D,
-    sw: number,
-    sh: number,
-    rng: SeededRandom,
-  ): void {
+  private paintWoods(ctx: CanvasRenderingContext2D, sctx: CanvasRenderingContext2D, sw: number, sh: number, rng: SeededRandom): void {
     ctx.fillStyle = '#040608';
     ctx.fillRect(0, 0, sw, sh);
-    // Distant hospital glowing windows like watchful eyes
     ctx.fillStyle = 'rgba(145, 185, 165, 0.45)';
     for (let i = 0; i < 6; i++) {
       ctx.fillRect(sw * 0.42 + i * 26, sh * 0.46, 12, 18);
     }
-    // Leaning pine trunks
     ctx.fillStyle = '#030405';
     for (let i = 0; i < 20; i++) {
       const x = (i / 19) * sw;
@@ -672,26 +551,17 @@ export class SceneArtEngine {
       ctx.closePath();
       ctx.fill();
     }
-    // Eyes in trees
     sctx.fillStyle = 'rgba(205, 40, 35, 0.85)';
     sctx.fillRect(sw * 0.26, sh * 0.42, 4, 4);
     sctx.fillRect(sw * 0.26 + 14, sh * 0.42, 4, 4);
   }
 
-  private paintHut(
-    ctx: CanvasRenderingContext2D,
-    sctx: CanvasRenderingContext2D,
-    sw: number,
-    sh: number,
-    rng: SeededRandom,
-  ): void {
+  private paintHut(ctx: CanvasRenderingContext2D, sctx: CanvasRenderingContext2D, sw: number, sh: number): void {
     this.paintPerspectiveRoom(ctx, sw, sh, sw * 0.5, sh * 0.45, '#17120e', '#110d0a', '#2b2119');
-    // Wooden desk + cassette recorder
     ctx.fillStyle = '#1b140f';
     ctx.fillRect(sw * 0.34, sh * 0.58, sw * 0.32, 120);
     ctx.fillStyle = '#0c0d0e';
     ctx.fillRect(sw * 0.45, sh * 0.52, 110, 46);
-    // Cassette reels
     ctx.strokeStyle = '#a89f91';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -702,16 +572,9 @@ export class SceneArtEngine {
     sctx.fillStyle = 'rgba(215, 200, 175, 0.65)';
     sctx.font = '14px "IBM Plex Mono", monospace';
     sctx.fillText('TOMORROW', sw * 0.45 + 16, sh * 0.52 - 12);
-    void rng;
   }
 
-  private paintRoof(
-    ctx: CanvasRenderingContext2D,
-    sctx: CanvasRenderingContext2D,
-    sw: number,
-    sh: number,
-    rng: SeededRandom,
-  ): void {
+  private paintRoof(ctx: CanvasRenderingContext2D, sctx: CanvasRenderingContext2D, sw: number, sh: number): void {
     const sky = ctx.createLinearGradient(0, 0, 0, sh * 0.72);
     sky.addColorStop(0, '#040608');
     sky.addColorStop(1, '#121a20');
@@ -719,28 +582,19 @@ export class SceneArtEngine {
     ctx.fillRect(0, 0, sw, sh * 0.72);
     ctx.fillStyle = '#0c0e10';
     ctx.fillRect(0, sh * 0.72, sw, sh * 0.28);
-    // Parapet & ventilation units
     ctx.fillStyle = '#07090b';
     ctx.fillRect(0, sh * 0.69, sw, 26);
     ctx.fillRect(sw * 0.14, sh * 0.56, 120, 95);
-    // Helicopter silhouette in storm clouds
+
     sctx.fillStyle = 'rgba(180, 200, 210, 0.4)';
     sctx.beginPath();
     sctx.ellipse(sw * 0.65, sh * 0.22, 46, 18, 0, 0, Math.PI * 2);
     sctx.fill();
-    void rng;
   }
 
-  private paintChapel(
-    ctx: CanvasRenderingContext2D,
-    sctx: CanvasRenderingContext2D,
-    sw: number,
-    sh: number,
-    rng: SeededRandom,
-  ): void {
+  private paintChapel(ctx: CanvasRenderingContext2D, sctx: CanvasRenderingContext2D, sw: number, sh: number): void {
     ctx.fillStyle = '#070607';
     ctx.fillRect(0, 0, sw, sh);
-    // Pointed gothic arch silhouette
     ctx.strokeStyle = '#292220';
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -749,39 +603,28 @@ export class SceneArtEngine {
     ctx.quadraticCurveTo(sw * 0.64, sh * 0.24, sw * 0.66, sh * 0.75);
     ctx.stroke();
 
-    // Altar & ledger
     ctx.fillStyle = '#141110';
     ctx.fillRect(sw * 0.38, sh * 0.62, sw * 0.24, 105);
     ctx.fillStyle = '#2d241e';
     ctx.fillRect(sw * 0.46, sh * 0.58, 92, 24);
 
-    // Underwater candles in font
     sctx.fillStyle = 'rgba(220, 165, 95, 0.7)';
     for (let i = 0; i < 4; i++) {
       sctx.beginPath();
       sctx.arc(sw * 0.43 + i * 42, sh * 0.55, 5, 0, Math.PI * 2);
       sctx.fill();
     }
-    void rng;
   }
 
-  private paintCrypt(
-    ctx: CanvasRenderingContext2D,
-    sctx: CanvasRenderingContext2D,
-    sw: number,
-    sh: number,
-    rng: SeededRandom,
-  ): void {
+  private paintCrypt(ctx: CanvasRenderingContext2D, sctx: CanvasRenderingContext2D, sw: number, sh: number): void {
     ctx.fillStyle = '#050405';
     ctx.fillRect(0, 0, sw, sh);
-    // Stone archway + sealed door
     ctx.fillStyle = '#141112';
     ctx.fillRect(sw * 0.38, sh * 0.2, sw * 0.24, sh * 0.58);
     ctx.strokeStyle = '#382a28';
     ctx.lineWidth = 4;
     ctx.strokeRect(sw * 0.38, sh * 0.2, sw * 0.24, sh * 0.58);
 
-    // Three lock sigils: memory, blood, invitation
     for (const [lx, ly] of [
       [sw * 0.44, sh * 0.42],
       [sw * 0.5, sh * 0.35],
@@ -793,19 +636,11 @@ export class SceneArtEngine {
       sctx.arc(lx, ly, 14, 0, Math.PI * 2);
       sctx.stroke();
     }
-    void rng;
   }
 
-  private paintStoneDoor(
-    ctx: CanvasRenderingContext2D,
-    sctx: CanvasRenderingContext2D,
-    sw: number,
-    sh: number,
-    rng: SeededRandom,
-  ): void {
+  private paintStoneDoor(ctx: CanvasRenderingContext2D, sctx: CanvasRenderingContext2D, sw: number, sh: number): void {
     ctx.fillStyle = '#040304';
     ctx.fillRect(0, 0, sw, sh);
-    // Monolithic breathing door with crimson fissures
     ctx.fillStyle = '#141011';
     ctx.fillRect(sw * 0.32, sh * 0.12, sw * 0.36, sh * 0.78);
     ctx.strokeStyle = '#701818';
@@ -819,28 +654,17 @@ export class SceneArtEngine {
 
     sctx.fillStyle = 'rgba(185, 28, 28, 0.6)';
     sctx.fillRect(sw * 0.495, sh * 0.14, 4, sh * 0.74);
-    void rng;
   }
 
-  private paintEnding(
-    ctx: CanvasRenderingContext2D,
-    sctx: CanvasRenderingContext2D,
-    sw: number,
-    sh: number,
-    env: string,
-    rng: SeededRandom,
-  ): void {
+  private paintEnding(ctx: CanvasRenderingContext2D, sctx: CanvasRenderingContext2D, sw: number, sh: number, env: string): void {
     if (env.includes('sealed')) {
       const grad = ctx.createLinearGradient(0, 0, 0, sh);
       grad.addColorStop(0, '#10181b');
       grad.addColorStop(1, '#050708');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, sw, sh);
-      // Dawn windows with lingering reflection
       ctx.fillStyle = 'rgba(180, 200, 205, 0.18)';
-      for (let i = 0; i < 4; i++) {
-        ctx.fillRect(sw * 0.22 + i * 180, sh * 0.22, 110, 210);
-      }
+      for (let i = 0; i < 4; i++) ctx.fillRect(sw * 0.22 + i * 180, sh * 0.22, 110, 210);
       sctx.fillStyle = 'rgba(5, 5, 6, 0.85)';
       sctx.beginPath();
       sctx.ellipse(sw * 0.22 + 55, sh * 0.34, 18, 24, 0, 0, Math.PI * 2);
@@ -863,7 +687,6 @@ export class SceneArtEngine {
       grad.addColorStop(1, '#060506');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, sw, sh);
-      // Dawn road vanishing point
       ctx.fillStyle = '#101012';
       ctx.beginPath();
       ctx.moveTo(sw * 0.47, sh * 0.52);
@@ -873,18 +696,6 @@ export class SceneArtEngine {
       ctx.closePath();
       ctx.fill();
     }
-    void rng;
-  }
-
-  private paintGenericCorridor(
-    ctx: CanvasRenderingContext2D,
-    _sctx: CanvasRenderingContext2D,
-    sw: number,
-    sh: number,
-    rng: SeededRandom,
-  ): void {
-    this.paintPerspectiveRoom(ctx, sw, sh, sw * 0.5, sh * 0.46, '#141a1a', '#111010', '#2b3432');
-    void rng;
   }
 
   public update(dt: number, threat: number, scene: StorySceneDef): void {
@@ -895,16 +706,13 @@ export class SceneArtEngine {
     const cam = scene.presentation?.camera ?? {};
     const drift = cam.drift ?? 1.0;
     const targetCamX =
-      (-(this.smoothMouseX - W / 2) / W) * 32 * drift +
-      Math.sin(this.time * 0.42) * 6 * drift;
+      (-(this.smoothMouseX - W / 2) / W) * 32 * drift + Math.sin(this.time * 0.42) * 6 * drift;
     const targetCamY =
-      (-(this.smoothMouseY - H / 2) / H) * 18 * drift +
-      Math.cos(this.time * 0.57) * 4 * drift;
+      (-(this.smoothMouseY - H / 2) / H) * 18 * drift + Math.cos(this.time * 0.57) * 4 * drift;
 
     this.camX = approach(this.camX, targetCamX, 4, dt);
     this.camY = approach(this.camY, targetCamY, 4, dt);
 
-    // Camera micro-shake
     const baseShake = (cam.shake ?? 0) + (threat >= 4 ? (threat - 3) * 0.9 : 0);
     this.currentShake = Math.max(baseShake, this.currentShake - dt * 6);
     if (this.currentShake > 0.05) {
@@ -915,7 +723,6 @@ export class SceneArtEngine {
       this.shakeY = 0;
     }
 
-    // Blink / glitch cycle for character entities
     this.blinkTimer -= dt;
     if (this.blinkTimer <= 0 && !this.isBlinking) {
       this.isBlinking = true;
@@ -927,7 +734,6 @@ export class SceneArtEngine {
       if (this.blinkDuration <= 0) this.isBlinking = false;
     }
 
-    // Update particles
     for (const pt of this.particles) {
       pt.x += (pt.vx + Math.sin(this.time * pt.speed + pt.phase) * 7) * dt;
       pt.y += pt.vy * dt;
@@ -937,9 +743,11 @@ export class SceneArtEngine {
       if (pt.y > H + 10) pt.y = -10;
     }
 
-    // Secret illumination near center/right region when flashlight sweeps
-    const distFromSecret = Math.hypot(this.smoothMouseX - W * 0.5, this.smoothMouseY - H * 0.42);
-    if (scene.presentation?.hiddenDetail && distFromSecret < 220) {
+    const distFromSecret = Math.hypot(
+      this.smoothMouseX - this.secretSpotX,
+      this.smoothMouseY - this.secretSpotY,
+    );
+    if (scene.presentation?.hiddenDetail && distFromSecret < 210) {
       this.secretDiscovered = true;
       this.secretRevealAlpha = approach(this.secretRevealAlpha, 1, 5, dt);
     } else {
@@ -969,37 +777,31 @@ export class SceneArtEngine {
     ctx.scale(zoom, zoom);
     ctx.translate(-W / 2, -H / 2);
 
-    // 1. Background (custom image if provided and loaded, else procedural environment)
     const imgKey = scene.background ? `${storyId}/${scene.background}` : '';
     const loaded = imgKey ? this.loadedImages.get(imgKey) : undefined;
-    if (loaded instanceof HTMLImageElement) {
-      ctx.drawImage(loaded, -40, -24, W + 80, H + 48);
+    const hasArtImage = loaded instanceof HTMLImageElement;
+    if (hasArtImage) {
+      ctx.drawImage(loaded, -64, -64, W + 128, H + 128);
     } else if (this.baseCanvas) {
       ctx.drawImage(this.baseCanvas, -64, -64);
     }
 
-    // 2. Hidden layer (revealed weakly normally, strongly under flashlight)
-    if (this.secretCanvas) {
+    if (!hasArtImage && this.secretCanvas) {
       ctx.save();
       ctx.globalAlpha = 0.16;
       ctx.drawImage(this.secretCanvas, -64, -64);
       ctx.restore();
     }
 
-    // 3. Entity / Character Silhouette
     if (scene.character || p.characterFx || apparitionAlpha > 0.02) {
       this.drawEntity(ctx, scene, threat, apparitionAlpha);
     }
 
     ctx.restore();
 
-    // 4. Particles (screen-space depth)
     this.drawParticles(ctx);
+    this.drawLighting(ctx, p.lighting?.mode ?? 'flicker_lamp', p, threat, hasArtImage);
 
-    // 5. Dynamic Lighting & Cursor Flashlight
-    this.drawLighting(ctx, p.lighting?.mode ?? 'flicker_lamp', p, threat);
-
-    // 6. Threat edge pulse
     if (threat >= 2) {
       const pulse = 0.5 + 0.5 * Math.sin(this.time * (1.2 + threat * 0.45));
       const alpha = Math.min(0.28, threat * (0.025 + 0.022 * pulse));
@@ -1010,16 +812,44 @@ export class SceneArtEngine {
       ctx.fillRect(0, 0, W, H);
     }
 
-    // 7. Subtle hidden detail caption when illuminated
-    if (p.hiddenDetail && this.secretRevealAlpha > 0.05) {
-      ctx.save();
-      ctx.globalAlpha = this.secretRevealAlpha * 0.82;
-      ctx.font = '12px "IBM Plex Mono", monospace';
-      ctx.fillStyle = '#c9b8a8';
-      ctx.textAlign = 'center';
-      ctx.fillText(p.hiddenDetail, this.smoothMouseX, clamp(this.smoothMouseY - 38, 88, H - 120));
-      ctx.restore();
+    if (p.hiddenDetail) {
+      const dist = Math.hypot(
+        this.smoothMouseX - this.secretSpotX,
+        this.smoothMouseY - this.secretSpotY,
+      );
+      if (dist < 310) {
+        const glint = clamp(1 - dist / 310) * (0.35 + 0.2 * Math.sin(this.time * 4.5));
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = glint;
+        ctx.drawImage(this.tealGlow, this.secretSpotX - 65, this.secretSpotY - 65, 130, 130);
+        ctx.restore();
+      }
+      if (this.secretRevealAlpha > 0.05) {
+        ctx.save();
+        ctx.globalAlpha = this.secretRevealAlpha * 0.92;
+        ctx.font = '13px "IBM Plex Mono", monospace';
+        ctx.fillStyle = '#e2d3c1';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
+        ctx.shadowBlur = 8;
+        ctx.textAlign = 'center';
+        ctx.fillText(
+          p.hiddenDetail,
+          clamp(this.smoothMouseX, 220, W - 220),
+          clamp(this.smoothMouseY - 38, 92, H - 150),
+        );
+        ctx.restore();
+      }
     }
+
+    // Subtle flashlight focal ring
+    ctx.save();
+    ctx.strokeStyle = 'rgba(225, 218, 204, 0.18)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(this.smoothMouseX, this.smoothMouseY, 10, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
   private drawEntity(
@@ -1039,7 +869,10 @@ export class SceneArtEngine {
     const sway = Math.sin(this.time * 1.3) * 4;
     const jitter = this.isBlinking && fx?.glitchOnBlink ? (Math.random() - 0.5) * 28 : 0;
 
-    const cx = (isExplicit ? W * 0.72 : Math.floor(this.time * 1.5) % 2 === 0 ? W * 0.8 : W * 0.2) + sway + jitter;
+    const cx =
+      (isExplicit ? W * 0.72 : Math.floor(this.time * 1.5) % 2 === 0 ? W * 0.8 : W * 0.2) +
+      sway +
+      jitter;
     const cy = H * 0.55;
 
     ctx.save();
@@ -1047,10 +880,8 @@ export class SceneArtEngine {
     ctx.scale(scale, scale);
     ctx.globalAlpha = baseAlpha;
 
-    // Head tilt
     const headTilt = pose === 'tilted' ? 0.38 : Math.sin(this.time * 0.7) * 0.04;
 
-    // Body / Gown silhouette
     ctx.fillStyle = '#030405';
     ctx.beginPath();
     ctx.moveTo(-42, -110);
@@ -1060,7 +891,6 @@ export class SceneArtEngine {
     ctx.closePath();
     ctx.fill();
 
-    // Long arms
     ctx.beginPath();
     ctx.moveTo(-42, -104);
     ctx.lineTo(-64, 95);
@@ -1075,7 +905,6 @@ export class SceneArtEngine {
     ctx.lineTo(32, -80);
     ctx.fill();
 
-    // Head
     ctx.save();
     ctx.translate(0, -135);
     ctx.rotate(headTilt);
@@ -1084,7 +913,6 @@ export class SceneArtEngine {
     ctx.ellipse(0, -24, 29, 42, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Glowing eyes when threat >= 3 or eyeGlow
     if (fx?.eyeGlow !== false && (threat >= 2 || isExplicit)) {
       const eyeAlpha = clamp(0.45 + threat * 0.1 + 0.15 * Math.sin(this.time * 3.1));
       ctx.fillStyle = `rgba(185, 22, 22, ${eyeAlpha.toFixed(2)})`;
@@ -1133,29 +961,27 @@ export class SceneArtEngine {
     mode: LightingMode,
     p: ScenePresentation,
     threat: number,
+    hasArtImage = false,
   ): void {
     const dctx = this.darknessBuffer.getContext('2d')!;
     dctx.globalCompositeOperation = 'source-over';
     dctx.clearRect(0, 0, W, H);
 
-    // Base darkness veil
-    let baseDark = 0.72;
-    if (mode === 'flashlight_only') baseDark = 0.88;
-    else if (mode === 'eclipse') baseDark = 0.85;
-    else if (mode === 'dawn_wash') baseDark = 0.35;
+    let baseDark = hasArtImage ? 0.48 : 0.72;
+    if (mode === 'flashlight_only') baseDark = hasArtImage ? 0.74 : 0.88;
+    else if (mode === 'eclipse') baseDark = hasArtImage ? 0.7 : 0.85;
+    else if (mode === 'dawn_wash') baseDark = 0.28;
 
     dctx.fillStyle = `rgba(2, 3, 4, ${baseDark})`;
     dctx.fillRect(0, 0, W, H);
     dctx.drawImage(this.vignetteBase, 0, 0);
 
-    // Punch out cursor flashlight hole
     const radius = p.lighting?.flashlightRadius ?? 255;
     const pulse = 1 + 0.025 * Math.sin(this.time * 2.5);
     const r = radius * pulse;
     dctx.globalCompositeOperation = 'destination-out';
     dctx.drawImage(this.flashlightGlow, this.smoothMouseX - r, this.smoothMouseY - r, r * 2, r * 2);
 
-    // Punch out secondary environment light
     if (mode === 'searchlight') {
       const sx = W * 0.5 + Math.sin(this.time * 0.85) * 420;
       const sy = H * 0.38 + Math.cos(this.time * 0.6) * 110;
@@ -1172,7 +998,6 @@ export class SceneArtEngine {
 
     ctx.drawImage(this.darknessBuffer, 0, 0);
 
-    // Additive atmosphere light blooms
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     if (mode === 'emergency_strobe') {

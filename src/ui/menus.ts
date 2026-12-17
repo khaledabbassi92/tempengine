@@ -1,427 +1,447 @@
 import type { AudioManager } from '../engine/audioManager';
-import {
-  BUILD_LABEL,
-  GAME_TAGLINE,
-  GAME_TITLE,
-  INTERNAL_H as H,
-  INTERNAL_W as W,
-  RESOLUTIONS,
-} from '../engine/config';
-import { clamp, createHorizontalGradientCanvas, drawSpacedText } from '../engine/gfx';
+import { BUILD_LABEL, INTERNAL_H as H, INTERNAL_W as W } from '../engine/config';
+import { drawSpacedText } from '../engine/gfx';
 import type { SaveManager } from '../engine/saveManager';
 import type { SettingsManager } from '../engine/settingsManager';
+import { AtmosphereBackdrop } from './menuBackground';
 import { TitleCard } from './titleCard';
-import {
-  ChoiceRow,
-  MenuButton,
-  type MenuItem,
-  SliderRow,
-  ToggleRow,
-  pointInRect,
-} from './widgets';
+import { MenuButton, SliderRow, ToggleRow } from './widgets';
 
 export interface SceneCallbacks {
   onNewGame: () => void;
   onContinue: () => void;
   onSettings: () => void;
   onCredits: () => void;
-  onMainMenu: () => void;
-  onQuit: () => void;
-  onApplyFullscreen: (fs: boolean) => void;
+  onExit: () => void;
+  onBack: () => void;
 }
 
-export interface CanvasMenuScene {
-  usesBackdrop: boolean;
-  onEnter(): void;
-  update(dt: number): void;
-  draw(ctx: CanvasRenderingContext2D): void;
-  handleKey(key: string): void;
-  handleMouseMove(px: number, py: number): void;
-  handleMouseDown(px: number, py: number): void;
-  handleMouseUp(): void;
-}
-
-export class MainMenuScene implements CanvasMenuScene {
-  public readonly usesBackdrop = true;
+export class MainMenuScene {
   private audio: AudioManager;
-  private title: TitleCard;
+  private saves: SaveManager;
+  private cb: SceneCallbacks;
+  private backdrop: AtmosphereBackdrop;
+  private title = new TitleCard();
   private buttons: MenuButton[] = [];
-  private selected = 0;
-  private time = 0;
-  private shade = createHorizontalGradientCanvas(980, H, [0, 0, 0], 210, 0);
+  private focusIdx = 0;
 
   constructor(audio: AudioManager, saves: SaveManager, cb: SceneCallbacks) {
     this.audio = audio;
-    this.title = new TitleCard(GAME_TITLE, GAME_TAGLINE, [92, 92]);
+    this.saves = saves;
+    this.cb = cb;
+    this.backdrop = new AtmosphereBackdrop(audio);
+    this.rebuildButtons();
+  }
 
-    const font = '500 32px "EB Garamond", Georgia, serif';
-    const entries: Array<[string, () => void, boolean]> = [
-      ['NEW GAME', cb.onNewGame, true],
-      ['CONTINUE', cb.onContinue, saves.hasSave()],
-      ['SETTINGS', cb.onSettings, true],
-      ['CREDITS', cb.onCredits, true],
-      ['QUIT', cb.onQuit, true],
-    ];
+  private rebuildButtons(): void {
+    const startY = 290;
+    const step = 48;
+    const items: Array<{ label: string; action: () => void }> = [];
 
-    this.buttons = entries.map(
-      ([label, action, enabled], i) =>
-        new MenuButton(label, 100, 312 + i * 62, font, action, enabled),
+    if (this.saves.hasSave()) {
+      items.push({ label: 'CONTINUE CASE', action: () => this.cb.onContinue() });
+    }
+    items.push(
+      { label: 'ENTER THE WARD', action: () => this.cb.onNewGame() },
+      { label: 'SETTINGS', action: () => this.cb.onSettings() },
+      { label: 'CREDITS', action: () => this.cb.onCredits() },
+      { label: 'EXIT', action: () => this.cb.onExit() },
     );
+
+    this.buttons = items.map(
+      (item, idx) =>
+        new MenuButton(
+          item.label,
+          { x: 96, y: startY + idx * step, w: 360, h: 42 },
+          item.action,
+        ),
+    );
+    this.focusIdx = 0;
+    this.syncFocus();
+  }
+
+  private syncFocus(): void {
+    this.buttons.forEach((b, i) => {
+      b.focused = i === this.focusIdx;
+    });
   }
 
   public onEnter(): void {
-    this.time = 0;
+    this.rebuildButtons();
     this.audio.startMenuAmbience();
   }
 
-  private select(i: number): void {
-    if (i !== this.selected) {
-      this.selected = i;
-      this.audio.play('hover', 0.8);
+  public handlePointerMove(x: number, y: number): void {
+    this.buttons.forEach((b, idx) => {
+      const hit = b.hitTest(x, y);
+      if (hit && !b.hovered) {
+        this.audio.play('hover', 0.45);
+        this.focusIdx = idx;
+        this.syncFocus();
+      }
+      b.hovered = hit;
+    });
+  }
+
+  public handleClick(x: number, y: number): void {
+    for (const b of this.buttons) {
+      if (b.hitTest(x, y)) {
+        this.audio.play('click', 0.65);
+        b.onClick();
+        return;
+      }
     }
   }
 
-  private activate(i: number): void {
-    const b = this.buttons[i];
-    if (!b.enabled) {
-      this.audio.play('deny', 0.8);
-      return;
-    }
-    b.flash = 1.0;
-    this.title.poke();
-    this.audio.play('click');
-    b.action();
+  public handlePointerUp(): void {
+    // noop
   }
 
   public handleKey(key: string): void {
-    if (key === 'ArrowDown' || key === 's' || key === 'S') {
-      this.select((this.selected + 1) % this.buttons.length);
+    if (key === 'Escape') {
+      this.focusIdx = this.buttons.length - 1;
+      this.syncFocus();
+      this.audio.play('hover', 0.45);
     } else if (key === 'ArrowUp' || key === 'w' || key === 'W') {
-      this.select((this.selected - 1 + this.buttons.length) % this.buttons.length);
+      this.focusIdx = (this.focusIdx - 1 + this.buttons.length) % this.buttons.length;
+      this.syncFocus();
+      this.audio.play('hover', 0.45);
+    } else if (key === 'ArrowDown' || key === 's' || key === 'S') {
+      this.focusIdx = (this.focusIdx + 1) % this.buttons.length;
+      this.syncFocus();
+      this.audio.play('hover', 0.45);
     } else if (key === 'Enter' || key === ' ') {
-      this.activate(this.selected);
-    }
-  }
-
-  public handleMouseMove(px: number, py: number): void {
-    for (let i = 0; i < this.buttons.length; i++) {
-      if (pointInRect(px, py, this.buttons[i].rect)) {
-        this.select(i);
-        break;
+      const target = this.buttons[this.focusIdx];
+      if (target) {
+        this.audio.play('click', 0.65);
+        target.onClick();
       }
     }
   }
 
-  public handleMouseDown(px: number, py: number): void {
-    for (let i = 0; i < this.buttons.length; i++) {
-      if (pointInRect(px, py, this.buttons[i].rect)) {
-        this.select(i);
-        this.activate(i);
-        break;
-      }
-    }
-  }
-
-  public handleMouseUp(): void {}
-
-  public update(dt: number): void {
-    this.time += dt;
+  public update(dt: number, mouseX: number, mouseY: number): void {
+    this.backdrop.update(dt, mouseX, mouseY);
     this.title.update(dt);
-    for (let i = 0; i < this.buttons.length; i++) {
-      this.buttons[i].update(dt, i === this.selected);
-    }
+    for (const b of this.buttons) b.update(dt);
   }
 
   public draw(ctx: CanvasRenderingContext2D): void {
-    ctx.drawImage(this.shade, 0, 0);
-    this.title.draw(ctx, clamp((this.time - 0.3) / 1.5));
+    this.backdrop.draw(ctx);
+    this.title.draw(ctx, 96, 134, this.backdrop.lightLevel);
 
-    for (let i = 0; i < this.buttons.length; i++) {
-      this.buttons[i].draw(ctx, clamp((this.time - 0.9 - i * 0.14) / 0.6));
+    for (const b of this.buttons) {
+      b.draw(ctx);
     }
 
-    const foot = clamp((this.time - 2.2) / 1.4);
-    if (foot > 0.01) {
-      ctx.save();
-      ctx.font = '400 13px "IBM Plex Mono", monospace';
-      ctx.textBaseline = 'top';
-      ctx.fillStyle = `rgba(94, 88, 84, ${foot.toFixed(3)})`;
-      drawSpacedText(ctx, BUILD_LABEL, 100, H - 36, 2);
-      ctx.restore();
+    ctx.save();
+    ctx.font = '400 11px "IBM Plex Mono", monospace';
+    ctx.fillStyle = 'rgba(148, 142, 134, 0.64)';
+    ctx.textBaseline = 'bottom';
+    drawSpacedText(ctx, BUILD_LABEL, 96, H - 34, 1.4);
+
+    if (!this.audio.isUnlocked()) {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = 'rgba(195, 178, 160, 0.62)';
+      ctx.fillText('CLICK OR PRESS ANY KEY TO ENABLE AUDIO', W - 54, H - 34);
     }
+    ctx.restore();
   }
 }
 
-export class SettingsMenuScene implements CanvasMenuScene {
-  public readonly usesBackdrop = true;
+export class SettingsMenuScene {
   private audio: AudioManager;
   private settings: SettingsManager;
   private cb: SceneCallbacks;
-  private items: MenuItem[] = [];
-  private backBtn: MenuButton;
-  private selected = 0;
-  private time = 0;
-  private shade = createHorizontalGradientCanvas(W, H, [0, 0, 0], 215, 120);
+  private backdrop: AtmosphereBackdrop;
+
+  private sliders: SliderRow[] = [];
+  private toggles: ToggleRow[] = [];
+  private backBtn!: MenuButton;
+  private focusIdx = 0;
 
   constructor(audio: AudioManager, settings: SettingsManager, cb: SceneCallbacks) {
     this.audio = audio;
     this.settings = settings;
     this.cb = cb;
+    this.backdrop = new AtmosphereBackdrop(audio);
+    this.buildWidgets();
+  }
 
-    const font = '500 26px "EB Garamond", Georgia, serif';
-    const small = '400 18px "IBM Plex Mono", monospace';
-    const x = 100;
-    const y0 = 195;
-    const dy = 60;
-    const st = settings.data;
+  private buildWidgets(): void {
+    const x = 96;
+    const w = 520;
+    const y0 = 220;
+    const step = 54;
 
-    const tick = () => this.audio.play('tick', 0.6);
-    const test = () => this.audio.play('click', 0.7);
-
-    const makeVol = (key: 'master_volume' | 'music_volume' | 'sfx_volume') => ({
-      get: () => st[key],
-      set: (v: number) => {
-        st[key] = v;
+    this.sliders = [
+      new SliderRow('MASTER VOLUME', { x, y: y0, w, h: 42 }, this.settings.data.master_volume, (v) => {
+        this.settings.data.master_volume = v;
         this.audio.applyVolumes();
-      },
-    });
-
-    const master = makeVol('master_volume');
-    const music = makeVol('music_volume');
-    const sfx = makeVol('sfx_volume');
-
-    const rows: MenuItem[] = [
-      new SliderRow('MASTER VOLUME', x, y0, font, small, master.get, master.set, tick, test),
-      new SliderRow('MUSIC VOLUME', x, y0 + dy, font, small, music.get, music.set, tick, test),
-      new SliderRow('EFFECTS VOLUME', x, y0 + 2 * dy, font, small, sfx.get, sfx.set, tick, test),
-      new ToggleRow(
-        'FULLSCREEN',
-        x,
-        y0 + 3 * dy,
-        font,
-        small,
-        () => st.fullscreen,
-        (v) => {
-          st.fullscreen = v;
-          this.cb.onApplyFullscreen(v);
-        },
-        test,
-      ),
-      new ChoiceRow(
-        'RESOLUTION',
-        x,
-        y0 + 4 * dy,
-        font,
-        small,
-        RESOLUTIONS,
-        () => st.resolution,
-        (r) => {
-          st.resolution = r;
-        },
-        test,
-      ),
-      new ToggleRow(
-        'REDUCED MOTION',
-        x,
-        y0 + 5 * dy,
-        font,
-        small,
-        () => Boolean(st.reduced_motion),
-        (v) => {
-          st.reduced_motion = v;
-        },
-        test,
-      ),
+        this.settings.save();
+      }),
+      new SliderRow('AMBIENCE VOLUME', { x, y: y0 + step, w, h: 42 }, this.settings.data.music_volume, (v) => {
+        this.settings.data.music_volume = v;
+        this.audio.applyVolumes();
+        this.settings.save();
+      }),
+      new SliderRow('SFX VOLUME', { x, y: y0 + step * 2, w, h: 42 }, this.settings.data.sfx_volume, (v) => {
+        this.settings.data.sfx_volume = v;
+        this.audio.applyVolumes();
+        this.settings.save();
+      }),
     ];
 
-    this.backBtn = new MenuButton('RETURN TO MAIN MENU', x, y0 + 6 * dy + 16, font, () => this.back());
-    this.items = [...rows, this.backBtn];
+    this.toggles = [
+      new ToggleRow('REDUCED MOTION', { x, y: y0 + step * 3, w, h: 42 }, Boolean(this.settings.data.reduced_motion), (v) => {
+        this.settings.data.reduced_motion = v;
+        this.settings.save();
+      }),
+      new ToggleRow('FULLSCREEN', { x, y: y0 + step * 4, w, h: 42 }, Boolean(this.settings.data.fullscreen), (v) => {
+        this.settings.data.fullscreen = v;
+        this.settings.save();
+        if (typeof document !== 'undefined') {
+          if (v && document.documentElement.requestFullscreen) {
+            document.documentElement.requestFullscreen().catch(() => {});
+          } else if (!v && document.fullscreenElement && document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+          }
+        }
+      }),
+    ];
+
+    this.backBtn = new MenuButton('RETURN', { x, y: y0 + step * 5 + 18, w: 260, h: 42 }, () => {
+      this.cb.onBack();
+    });
+
+    this.focusIdx = 0;
+    this.syncFocus();
+  }
+
+  private get rowCount(): number {
+    return this.sliders.length + this.toggles.length + 1;
+  }
+
+  private syncFocus(): void {
+    this.sliders.forEach((s, i) => {
+      s.focused = i === this.focusIdx;
+    });
+    this.toggles.forEach((t, i) => {
+      t.focused = i + this.sliders.length === this.focusIdx;
+    });
+    this.backBtn.focused = this.focusIdx === this.rowCount - 1;
   }
 
   public onEnter(): void {
-    this.time = 0;
+    this.buildWidgets();
   }
 
-  private back(): void {
-    this.settings.save();
-    this.audio.play('back');
-    this.cb.onMainMenu();
-  }
-
-  private select(i: number): void {
-    if (i !== this.selected) {
-      this.selected = i;
-      this.audio.play('hover', 0.6);
+  public handlePointerMove(x: number, y: number): void {
+    for (let i = 0; i < this.sliders.length; i++) {
+      const s = this.sliders[i];
+      if (s.dragging) {
+        s.setFromPointer(x);
+      }
+      const hit = s.hitTest(x, y);
+      if (hit && !s.hovered) {
+        this.audio.play('hover', 0.4);
+        this.focusIdx = i;
+        this.syncFocus();
+      }
+      s.hovered = hit;
     }
+
+    for (let i = 0; i < this.toggles.length; i++) {
+      const t = this.toggles[i];
+      const hit = t.hitTest(x, y);
+      if (hit && !t.hovered) {
+        this.audio.play('hover', 0.4);
+        this.focusIdx = this.sliders.length + i;
+        this.syncFocus();
+      }
+      t.hovered = hit;
+    }
+
+    const backHit = this.backBtn.hitTest(x, y);
+    if (backHit && !this.backBtn.hovered) {
+      this.audio.play('hover', 0.4);
+      this.focusIdx = this.rowCount - 1;
+      this.syncFocus();
+    }
+    this.backBtn.hovered = backHit;
+  }
+
+  public handleClick(x: number, y: number): void {
+    for (const s of this.sliders) {
+      if (s.hitTest(x, y)) {
+        s.dragging = true;
+        s.setFromPointer(x);
+        this.audio.play('tick', 0.4);
+        return;
+      }
+    }
+    for (const t of this.toggles) {
+      if (t.hitTest(x, y)) {
+        t.toggle();
+        this.audio.play('click', 0.55);
+        return;
+      }
+    }
+    if (this.backBtn.hitTest(x, y)) {
+      this.audio.play('back', 0.55);
+      this.backBtn.onClick();
+    }
+  }
+
+  public handlePointerUp(): void {
+    for (const s of this.sliders) s.dragging = false;
   }
 
   public handleKey(key: string): void {
     if (key === 'Escape') {
-      this.back();
-    } else if (key === 'ArrowDown' || key === 's' || key === 'S') {
-      this.select((this.selected + 1) % this.items.length);
-    } else if (key === 'ArrowUp' || key === 'w' || key === 'W') {
-      this.select((this.selected - 1 + this.items.length) % this.items.length);
-    } else {
-      const item = this.items[this.selected];
-      if (item === this.backBtn) {
-        if (key === 'Enter' || key === ' ') this.back();
-      } else {
-        item.key?.(key);
+      this.audio.play('back', 0.55);
+      this.cb.onBack();
+      return;
+    }
+    if (key === 'ArrowUp' || key === 'w' || key === 'W') {
+      this.focusIdx = (this.focusIdx - 1 + this.rowCount) % this.rowCount;
+      this.syncFocus();
+      this.audio.play('hover', 0.4);
+      return;
+    }
+    if (key === 'ArrowDown' || key === 's' || key === 'S') {
+      this.focusIdx = (this.focusIdx + 1) % this.rowCount;
+      this.syncFocus();
+      this.audio.play('hover', 0.4);
+      return;
+    }
+
+    if (this.focusIdx < this.sliders.length) {
+      const s = this.sliders[this.focusIdx];
+      if (key === 'ArrowLeft' || key === 'a' || key === 'A') {
+        s.nudge(-0.05);
+        this.audio.play('tick', 0.35);
+      } else if (key === 'ArrowRight' || key === 'd' || key === 'D') {
+        s.nudge(0.05);
+        this.audio.play('tick', 0.35);
       }
-    }
-  }
-
-  public handleMouseMove(px: number, py: number): void {
-    for (const row of this.items) row.mouseMotion?.(px, py);
-    const dragging = this.items.some((r) => (r as SliderRow).dragging);
-    if (!dragging) {
-      for (let i = 0; i < this.items.length; i++) {
-        if (pointInRect(px, py, this.items[i].rect)) {
-          this.select(i);
-          break;
-        }
+    } else if (this.focusIdx < this.sliders.length + this.toggles.length) {
+      if (key === 'Enter' || key === ' ') {
+        this.toggles[this.focusIdx - this.sliders.length].toggle();
+        this.audio.play('click', 0.55);
       }
+    } else if (key === 'Enter' || key === ' ') {
+      this.audio.play('back', 0.55);
+      this.cb.onBack();
     }
   }
 
-  public handleMouseDown(px: number, py: number): void {
-    for (let i = 0; i < this.items.length; i++) {
-      const item = this.items[i];
-      if (pointInRect(px, py, item.rect)) {
-        this.select(i);
-        if (item === this.backBtn) {
-          this.backBtn.flash = 1.0;
-          this.back();
-        } else {
-          item.mouseDown?.(px, py);
-        }
-        break;
-      }
-    }
-  }
-
-  public handleMouseUp(): void {
-    for (const row of this.items) row.mouseUp?.();
-  }
-
-  public update(dt: number): void {
-    this.time += dt;
-    for (let i = 0; i < this.items.length; i++) {
-      this.items[i].update(dt, i === this.selected);
-    }
+  public update(dt: number, mouseX: number, mouseY: number): void {
+    this.backdrop.update(dt, mouseX, mouseY);
+    this.backBtn.update(dt);
   }
 
   public draw(ctx: CanvasRenderingContext2D): void {
-    ctx.drawImage(this.shade, 0, 0);
-    const e = clamp(this.time / 0.6);
+    this.backdrop.draw(ctx);
+
     ctx.save();
-    ctx.font = '700 44px "Cinzel", Georgia, serif';
+    ctx.font = '700 34px "Cinzel", Georgia, serif';
+    ctx.fillStyle = '#ddd4c4';
     ctx.textBaseline = 'top';
-    ctx.fillStyle = `rgba(205, 197, 184, ${e.toFixed(3)})`;
-    drawSpacedText(ctx, 'SETTINGS', 100, 92, 10);
+    drawSpacedText(ctx, 'SETTINGS', 96, 134, 5);
+    ctx.fillStyle = 'rgba(150, 26, 26, 0.55)';
+    ctx.fillRect(96, 184, 340, 1);
     ctx.restore();
 
-    for (let i = 0; i < this.items.length; i++) {
-      this.items[i].draw(ctx, clamp((this.time - 0.15 - i * 0.07) / 0.45));
-    }
+    for (const s of this.sliders) s.draw(ctx);
+    for (const t of this.toggles) t.draw(ctx);
+    this.backBtn.draw(ctx);
   }
 }
 
-const CREDIT_LINES: Array<[string, 'title' | 'sub' | 'role' | 'name' | '']> = [
-  ['HOLLOW WARD', 'title'],
-  ['a psychological horror visual novel engine', 'sub'],
-  ['', ''],
-  ['Original engine & story', 'role'],
-  ['Khaled Abbassi — Game-Engnie-2', 'name'],
-  ['', ''],
-  ['Web presentation runtime', 'role'],
-  ['HTML5 Canvas · Web Audio DSP · Data-Driven Scenes', 'name'],
-  ['', ''],
-  ['Audio & atmospheric rendering', 'role'],
-  ['Procedural audio buffers & dynamic lighting', 'name'],
-];
-
-export class CreditsMenuScene implements CanvasMenuScene {
-  public readonly usesBackdrop = true;
+export class CreditsMenuScene {
   private audio: AudioManager;
   private cb: SceneCallbacks;
+  private backdrop: AtmosphereBackdrop;
   private backBtn: MenuButton;
-  private time = 0;
-  private shade = createHorizontalGradientCanvas(W, H, [0, 0, 0], 215, 120);
 
   constructor(audio: AudioManager, cb: SceneCallbacks) {
     this.audio = audio;
     this.cb = cb;
-    this.backBtn = new MenuButton(
-      'RETURN',
-      100,
-      620,
-      '500 28px "EB Garamond", Georgia, serif',
-      () => this.back(),
-    );
+    this.backdrop = new AtmosphereBackdrop(audio);
+    this.backBtn = new MenuButton('RETURN', { x: 96, y: 552, w: 240, h: 42 }, () => {
+      this.cb.onBack();
+    });
+    this.backBtn.focused = true;
   }
 
   public onEnter(): void {
-    this.time = 0;
+    this.backBtn.focused = true;
   }
 
-  private back(): void {
-    this.audio.play('back');
-    this.cb.onMainMenu();
+  public handlePointerMove(x: number, y: number): void {
+    const hit = this.backBtn.hitTest(x, y);
+    if (hit && !this.backBtn.hovered) this.audio.play('hover', 0.4);
+    this.backBtn.hovered = hit;
+  }
+
+  public handleClick(x: number, y: number): void {
+    if (this.backBtn.hitTest(x, y)) {
+      this.audio.play('back', 0.55);
+      this.cb.onBack();
+    }
+  }
+
+  public handlePointerUp(): void {
+    // noop
   }
 
   public handleKey(key: string): void {
-    if (key === 'Escape' || key === 'Enter' || key === ' ') this.back();
-  }
-
-  public handleMouseMove(_px: number, _py: number): void {}
-
-  public handleMouseDown(px: number, py: number): void {
-    if (pointInRect(px, py, this.backBtn.rect)) {
-      this.backBtn.flash = 1.0;
-      this.audio.play('click');
-      this.back();
+    if (key === 'Escape' || key === 'Enter' || key === ' ') {
+      this.audio.play('back', 0.55);
+      this.cb.onBack();
     }
   }
 
-  public handleMouseUp(): void {}
-
-  public update(dt: number): void {
-    this.time += dt;
-    this.backBtn.update(dt, true);
+  public update(dt: number, mouseX: number, mouseY: number): void {
+    this.backdrop.update(dt, mouseX, mouseY);
+    this.backBtn.update(dt);
   }
 
   public draw(ctx: CanvasRenderingContext2D): void {
-    ctx.drawImage(this.shade, 0, 0);
-    let y = 90;
+    this.backdrop.draw(ctx);
+
     ctx.save();
+    ctx.font = '700 34px "Cinzel", Georgia, serif';
+    ctx.fillStyle = '#ddd4c4';
     ctx.textBaseline = 'top';
-    for (let i = 0; i < CREDIT_LINES.length; i++) {
-      const [text, kind] = CREDIT_LINES[i];
-      if (!text || !kind) {
-        y += 22;
-        continue;
-      }
-      const alpha = clamp((this.time - 0.2 - i * 0.12) / 0.6);
-      const colors: Record<string, string> = {
-        title: `rgba(205, 197, 184, ${alpha})`,
-        sub: `rgba(128, 120, 112, ${alpha})`,
-        role: `rgba(165, 42, 42, ${alpha})`,
-        name: `rgba(208, 200, 188, ${alpha})`,
-      };
-      const fonts: Record<string, string> = {
-        title: '700 54px "Cinzel", Georgia, serif',
-        sub: 'italic 22px "EB Garamond", Georgia, serif',
-        role: '500 15px "IBM Plex Mono", monospace',
-        name: '400 28px "EB Garamond", Georgia, serif',
-      };
-      ctx.font = fonts[kind];
-      ctx.fillStyle = colors[kind];
-      drawSpacedText(ctx, text, 100, y, kind === 'title' || kind === 'role' ? 7 : 2);
-      y += kind === 'title' ? 60 : kind === 'name' ? 36 : 28;
+    drawSpacedText(ctx, 'CREDITS', 96, 134, 5);
+    ctx.fillStyle = 'rgba(150, 26, 26, 0.55)';
+    ctx.fillRect(96, 184, 340, 1);
+
+    const lines = [
+      ['ENGINE', 'HOLLOW WARD PRESENTATION ENGINE'],
+      ['CASE FILE', 'THE DEMON  —  27 SCENES · 4 ENDINGS'],
+      ['AUDIO DSP', 'PROCEDURAL WAV FOLEY · SPATIAL WEB AUDIO'],
+      ['CONTROLS', 'W/S OR ARROWS · ENTER · F5 SAVE · TAB LOG'],
+    ];
+
+    let y = 236;
+    for (const [k, v] of lines) {
+      ctx.font = '500 12px "IBM Plex Mono", monospace';
+      ctx.fillStyle = 'rgba(182, 54, 48, 0.85)';
+      drawSpacedText(ctx, k, 96, y, 2);
+
+      ctx.font = '400 20px "EB Garamond", Georgia, serif';
+      ctx.fillStyle = '#d4cbbd';
+      ctx.fillText(v, 96, y + 22);
+      y += 72;
     }
+
+    ctx.font = '400 11px "IBM Plex Mono", monospace';
+    ctx.fillStyle = 'rgba(130, 125, 118, 0.5)';
+    ctx.fillText(`RESOLUTION ${W}x${H}`, 96, H - 36);
     ctx.restore();
-    this.backBtn.draw(ctx, clamp((this.time - 1.3) / 0.5));
+
+    this.backBtn.draw(ctx);
   }
 }

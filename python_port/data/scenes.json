@@ -1,0 +1,17 @@
+{
+  "_comment": "Phase 2 schema preview. Scenes are data only - no story branches are hardcoded in Python.",
+  "start": "hospital_floor",
+  "scenes": {
+    "hospital_floor": {
+      "background": "backgrounds/hospital_corridor.png",
+      "ambience": ["drone", "wind"],
+      "on_enter_audio": [{"sound": "footsteps", "volume": 0.5, "pan": 0.6}],
+      "narration": "You wake up on a cold hospital floor. Somewhere down the corridor, something is dragging its feet.",
+      "choices": [
+        {"text": "Investigate the noise.", "goto": "corridor_noise"},
+        {"text": "Enter the nearby room.", "goto": "side_room"},
+        {"text": "Stay where you are.", "goto": "wait_floor", "set": {"fear": "+1"}}
+      ]
+    }
+  }
+}

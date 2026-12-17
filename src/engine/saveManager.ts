@@ -30,7 +30,7 @@ export class SaveManager {
       };
       localStorage.setItem(this.key(slot), JSON.stringify(payload));
     } catch {
-      // Ignore storage quota errors in restricted environments
+      // ignore
     }
   }
 

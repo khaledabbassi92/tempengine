@@ -1,386 +1,417 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, RotateCcw, Save, X } from 'lucide-react';
-import type { StorySnapshot } from '../engine/storyDirector';
+import React, { useMemo, useState } from 'react';
+import type { StoryDirector, StorySnapshot } from '../engine/storyDirector';
+import type { ChoicePresentation, TextEffectMode } from '../engine/storyRuntime';
 
 interface StoryOverlayProps {
+  director: StoryDirector;
   snapshot: StorySnapshot;
-  reducedMotion: boolean;
-  onSelectChoice: (idx: number) => void;
-  onChoose: (idx: number) => void;
-  onSkipReveal: () => void;
-  onSave: () => void;
-  onExitMenu: () => void;
-  onClearHover: () => void;
+  audioMuted: boolean;
+  onToggleMute: () => void;
 }
 
-const STATIC_GLYPHS = '░▒▓█╳╱╲';
+const GLITCH_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#@%&*';
 
-function formatItemName(raw: string): string {
-  return raw.replace(/_/g, ' ');
+function romanThreat(level: number): string {
+  const clamped = Math.max(0, Math.min(5, Math.round(level)));
+  return ['0', 'I', 'II', 'III', 'IV', 'V'][clamped] ?? 'I';
+}
+
+function hashWord(word: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < word.length; i++) {
+    h ^= word.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function renderNarrativeWords(
+  text: string,
+  reveal: number,
+  mode: TextEffectMode,
+  corruptWords: string[],
+  pulseWords: string[],
+): React.ReactNode {
+  if (!text) return null;
+  const corruptSet = new Set(corruptWords.map((w) => w.toLowerCase()));
+  const pulseSet = new Set(pulseWords.map((w) => w.toLowerCase()));
+
+  const totalChars = text.length;
+  const visibleChars = Math.floor(totalChars * Math.min(1, Math.max(0, reveal)));
+  const tokens = text.split(/(\s+)/);
+  let cursor = 0;
+
+  return tokens.map((token, idx) => {
+    const start = cursor;
+    const end = cursor + token.length;
+    cursor = end;
+
+    if (/^\s+$/.test(token)) {
+      return start < visibleChars ? token : null;
+    }
+
+    if (start >= visibleChars) return null;
+
+    const shownLen = Math.min(token.length, Math.max(0, visibleChars - start));
+    const cleanWord = token.replace(/[^a-zA-Z0-9'-]/g, '').toLowerCase();
+    const isCorrupt = corruptSet.has(cleanWord);
+    const isPulse = pulseSet.has(cleanWord);
+
+    let display = token.slice(0, shownLen);
+    if (mode === 'signal_decode' && shownLen < token.length) {
+      const h = hashWord(token + shownLen);
+      display += GLITCH_CHARS[h % GLITCH_CHARS.length];
+    }
+
+    const fadeFrac =
+      mode === 'whisper_fade' && end > visibleChars
+        ? Math.max(0.2, shownLen / Math.max(1, token.length))
+        : 1;
+
+    let className = 'inline transition-opacity duration-150';
+    if (isCorrupt) {
+      className += ' text-[#d4443b] tracking-wide font-semibold';
+    } else if (isPulse) {
+      className += ' text-[#f0dec2]';
+    }
+    if (mode === 'tremble' && isCorrupt) {
+      className += ' inline-block translate-y-[0.5px]';
+    }
+
+    return (
+      <span
+        key={`${idx}-${start}`}
+        className={className}
+        style={fadeFrac < 1 ? { opacity: fadeFrac } : undefined}
+      >
+        {display}
+      </span>
+    );
+  });
+}
+
+function weightColor(weight?: ChoicePresentation['weight'], active?: boolean): string {
+  if (weight === 'forbidden') {
+    return active ? 'text-[#e85c50]' : 'text-[#bf4d43]';
+  }
+  if (weight === 'dread') {
+    return active ? 'text-[#e4b387]' : 'text-[#ba916d]';
+  }
+  if (weight === 'echo') {
+    return active ? 'text-[#a3cfd1]' : 'text-[#7fa3a5]';
+  }
+  return active ? 'text-[#f2eadc]' : 'text-[#c2baa9]';
 }
 
 export const StoryOverlay: React.FC<StoryOverlayProps> = ({
+  director,
   snapshot,
-  reducedMotion,
-  onSelectChoice,
-  onChoose,
-  onSkipReveal,
-  onSave,
-  onExitMenu,
-  onClearHover,
+  audioMuted,
+  onToggleMute,
 }) => {
   const [logOpen, setLogOpen] = useState(false);
-  const [tick, setTick] = useState(0);
 
-  const { scene, state, choices, threat, reveal, selectedChoice, hoverWhisper, subliminalText, savedFlash } =
-    snapshot;
+  const {
+    storyTitle,
+    scene,
+    state,
+    choices,
+    threat,
+    reveal,
+    selectedChoice,
+    hoverWhisper,
+    subliminalText,
+    savedFlash,
+    noticeText,
+    discoveredClues,
+    hasHiddenClue,
+    currentClueFound,
+  } = snapshot;
 
-  const textFx = scene.presentation?.textFx;
-  const fullText = scene.text ?? '';
-  const visibleCount = Math.floor(fullText.length * reveal);
+  const locationLabel = scene.presentation?.locationLabel || storyTitle;
+  const textMode: TextEffectMode = scene.presentation?.textFx?.mode ?? 'typewriter';
+  const corruptWords = scene.presentation?.textFx?.corruptWords ?? [];
+  const pulseWords = scene.presentation?.textFx?.pulseWords ?? [];
 
-  // Periodic subtle flicker for corruptWords / signal_decode
-  useEffect(() => {
-    if (reducedMotion) return;
-    if (reveal >= 1 && !textFx?.corruptWords?.length) return;
-    const id = window.setInterval(() => setTick((t) => (t + 1) % 60), 95);
-    return () => window.clearInterval(id);
-  }, [reveal, textFx?.corruptWords?.length, reducedMotion]);
+  const fear = Math.round(state.variables.fear ?? 0);
+  const visitedCount = Object.keys(state.visits ?? {}).length;
+  const itemsLabel = useMemo(() => {
+    if (!state.inventory.length) return 'NONE';
+    return state.inventory.map((i) => i.replace(/_/g, ' ').toUpperCase()).join(', ');
+  }, [state.inventory]);
 
-  const renderedProse = useMemo(() => {
-    const slice = fullText.slice(0, visibleCount);
-    const words = slice.split(/(\s+)/);
-    const corruptList = textFx?.corruptWords ?? [];
-    const pulseList = textFx?.pulseWords ?? [];
+  const renderedBody = useMemo(
+    () => renderNarrativeWords(scene.text ?? '', reveal, textMode, corruptWords, pulseWords),
+    [scene.text, reveal, textMode, corruptWords, pulseWords],
+  );
 
-    const elements: React.ReactNode[] = words.map((token, idx) => {
-      const clean = token.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-      const isPulse = clean && pulseList.some((w) => w.toLowerCase() === clean);
-      const isCorrupt =
-        clean &&
-        !reducedMotion &&
-        corruptList.some((w) => w.toLowerCase() === clean) &&
-        tick % 19 === 0;
-
-      if (isCorrupt) {
-        const scrambled = token
-          .split('')
-          .map((c, ci) => (/[a-zA-Z]/.test(c) ? STATIC_GLYPHS[(tick + ci) % STATIC_GLYPHS.length] : c))
-          .join('');
-        return (
-          <span key={idx} className="text-red-500 tracking-wider">
-            {scrambled}
-          </span>
-        );
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        setLogOpen((prev) => !prev);
       }
-      if (isPulse) {
-        return (
-          <span key={idx} className="text-red-300/95">
-            {token}
-          </span>
-        );
-      }
-      return <React.Fragment key={idx}>{token}</React.Fragment>;
-    });
-
-    if (reveal < 1 && textFx?.mode === 'signal_decode' && !reducedMotion) {
-      const tailLen = Math.min(4, fullText.length - visibleCount);
-      let tail = '';
-      for (let i = 0; i < tailLen; i++) {
-        tail += STATIC_GLYPHS[(tick + i * 3) % STATIC_GLYPHS.length];
-      }
-      if (tail) {
-        elements.push(
-          <span key="decode-tail" className="text-red-400/60 font-mono text-base">
-            {tail}
-          </span>,
-        );
-      }
-    }
-
-    return elements;
-  }, [fullText, visibleCount, reveal, textFx, tick, reducedMotion]);
-
-  const ending = scene.ending;
-  const locationLabel = scene.presentation?.locationLabel;
-  const fear = Math.floor(state.variables.fear ?? 0);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   return (
-    <div
-      className="absolute inset-0 flex flex-col justify-between pointer-events-none"
-      style={{ padding: '18px 36px 22px' }}
-    >
-      {/* Top Clinical HUD Bar */}
-      <header className="pointer-events-auto flex items-center justify-between gap-6 border-b border-white/10 bg-black/75 backdrop-blur-[2px] px-5 py-2.5">
-        <div className="flex items-center gap-3 min-w-0">
-          <span
-            className="text-sm tracking-[0.22em] text-[#d7cfc2] uppercase whitespace-nowrap shrink-0"
-            style={{ fontFamily: '"Cinzel", Georgia, serif' }}
-          >
-            {snapshot.storyTitle}
+    <div className="pointer-events-none absolute inset-0 flex flex-col justify-between text-[#dfd6c7]">
+      {/* Top atmospheric strip */}
+      <header className="pointer-events-auto flex items-center justify-between gap-4 bg-gradient-to-b from-black/88 via-black/48 to-transparent px-7 pt-4 pb-7">
+        <div className="flex min-w-0 items-baseline gap-3.5 font-['IBM_Plex_Mono',monospace] text-[11px] tracking-[0.14em] uppercase">
+          <span className="truncate font-['Cinzel',Georgia,serif] text-[13px] tracking-[0.2em] text-[#e6ddd0]">
+            {locationLabel}
           </span>
-          {locationLabel && (
-            <>
-              <span className="text-white/25" aria-hidden="true">
-                ·
-              </span>
-              <span
-                className="text-xs tracking-[0.16em] text-[#9e9386] uppercase truncate"
-                style={{ fontFamily: '"IBM Plex Mono", monospace' }}
-              >
-                {locationLabel}
-              </span>
-            </>
+          <span className="text-[#666058]">·</span>
+          <span className="whitespace-nowrap tabular-nums text-[#c84d44]">
+            THREAT {romanThreat(threat)}/V
+          </span>
+          <span className="text-[#666058]">·</span>
+          <span className="whitespace-nowrap tabular-nums text-[#a49c8f]">
+            FEAR {fear}
+          </span>
+          <span className="text-[#666058]">·</span>
+          <span className="whitespace-nowrap tabular-nums text-[#8e9e9c]">
+            CLUES {discoveredClues.length}
+          </span>
+          <span className="text-[#666058]">·</span>
+          <span className="truncate text-[#968f82]">ITEMS: {itemsLabel}</span>
+        </div>
+
+        <nav className="flex shrink-0 items-center gap-5 font-['IBM_Plex_Mono',monospace] text-[11px] tracking-[0.16em] uppercase">
+          {savedFlash && (
+            <span className="whitespace-nowrap text-[#d15b50]">CASE SAVED</span>
           )}
-        </div>
-
-        <div
-          className="hidden sm:flex items-center gap-3 text-xs tracking-[0.14em] tabular-nums text-[#a89a8c]"
-          style={{ fontFamily: '"IBM Plex Mono", monospace' }}
-        >
-          <span className={threat >= 4 ? 'text-red-400' : 'text-[#b59c8d]'}>
-            THREAT {threat}/5
-          </span>
-          <span className="text-white/20" aria-hidden="true">
-            /
-          </span>
-          <span>FEAR {fear}</span>
-          <span className="text-white/20" aria-hidden="true">
-            /
-          </span>
-          <span>ITEMS {state.inventory.length}</span>
-        </div>
-
-        <div
-          className="flex items-center gap-4 text-xs tracking-[0.14em]"
-          style={{ fontFamily: '"IBM Plex Mono", monospace' }}
-        >
+          <button
+            type="button"
+            onClick={onToggleMute}
+            className="whitespace-nowrap text-[#a39b8e] transition-colors hover:text-[#ece3d5] focus:outline-none"
+          >
+            {audioMuted ? 'AUDIO OFF [M]' : 'AUDIO ON [M]'}
+          </button>
           <button
             type="button"
             onClick={() => setLogOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 text-[#b5aa9d] hover:text-[#eee5d8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            title="Case Log"
+            className="whitespace-nowrap text-[#a39b8e] transition-colors hover:text-[#ece3d5] focus:outline-none"
           >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>LOG ({state.history.length})</span>
+            {logOpen ? 'CLOSE LOG [TAB]' : 'CASE LOG [TAB]'}
           </button>
-
           <button
             type="button"
-            onClick={onSave}
-            className="inline-flex items-center gap-1.5 text-[#b5aa9d] hover:text-[#eee5d8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            title="Save Progress (F5)"
+            onClick={() => director.saveNow()}
+            className="whitespace-nowrap text-[#a39b8e] transition-colors hover:text-[#ece3d5] focus:outline-none"
           >
-            <Save className="w-3.5 h-3.5" />
-            <span className={savedFlash ? 'text-red-400' : ''}>
-              {savedFlash ? 'SAVED' : 'SAVE'}
-            </span>
+            SAVE [F5]
           </button>
-
           <button
             type="button"
-            onClick={onExitMenu}
-            className="inline-flex items-center gap-1.5 text-[#9a8e82] hover:text-red-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            title="Return to Main Menu (Esc)"
+            onClick={() => director.exitToMenu()}
+            className="whitespace-nowrap text-[#a39b8e] transition-colors hover:text-[#e2574c] focus:outline-none"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>MENU</span>
+            EXIT [ESC]
           </button>
-        </div>
+        </nav>
       </header>
 
-      {/* Center Subliminal Whisper Flash */}
-      {subliminalText && (
-        <div className="flex-1 flex items-center justify-center">
-          <p
-            className="text-2xl tracking-[0.3em] uppercase text-red-500/85 animate-pulse"
-            style={{ fontFamily: '"Cinzel", Georgia, serif' }}
-          >
+      {/* Center atmospheric cues & notices */}
+      <div className="relative flex flex-1 flex-col items-center justify-center px-12">
+        {subliminalText && (
+          <p className="pointer-events-none font-['Cinzel',Georgia,serif] text-2xl tracking-[0.26em] text-[#cf3c32]/90 uppercase drop-shadow-[0_0_16px_rgba(160,18,18,0.85)]">
             {subliminalText}
           </p>
-        </div>
-      )}
-
-      {/* Bottom Narrative + Choices Stage */}
-      <div className="mt-auto flex flex-col gap-3 max-w-4xl w-full mx-auto">
-        {/* Narrative Panel */}
-        <div
-          onClick={reveal < 1 ? onSkipReveal : undefined}
-          className={`pointer-events-auto border border-white/10 bg-black/82 backdrop-blur-[3px] px-7 py-5 transition-opacity duration-300 ${
-            reveal < 1 ? 'cursor-pointer' : ''
-          }`}
-        >
-          <div className="flex items-center justify-between gap-4 mb-2">
-            {scene.speaker ? (
-              <div
-                className="text-xs tracking-[0.26em] uppercase text-[#cc3b34]"
-                style={{ fontFamily: '"Cinzel", Georgia, serif' }}
-              >
-                {scene.speaker}
-              </div>
-            ) : (
-              <div />
-            )}
-            {hoverWhisper && (
-              <span
-                className="text-xs italic text-red-400/80 transition-opacity duration-200"
-                style={{ fontFamily: '"EB Garamond", Georgia, serif' }}
-              >
-                “{hoverWhisper}”
-              </span>
-            )}
-          </div>
-
-          <p
-            className={`text-[1.28rem] leading-[1.58] text-[#e4dccf] min-h-[4.2rem] ${
-              textFx?.mode === 'tremble' && !reducedMotion ? 'tracking-[0.01em]' : ''
-            }`}
-            style={{ fontFamily: '"EB Garamond", Georgia, serif' }}
-          >
-            {renderedProse}
-          </p>
-
-          {reveal < 1 && (
-            <div
-              className="mt-2 text-[11px] tracking-[0.18em] text-white/35 uppercase"
-              style={{ fontFamily: '"IBM Plex Mono", monospace' }}
-            >
-              Click or press Space to continue
-            </div>
-          )}
-        </div>
-
-        {/* Choices or Ending */}
-        {ending ? (
-          <div className="pointer-events-auto border border-red-900/40 bg-black/85 px-7 py-5 text-center">
-            <h2
-              className="text-2xl tracking-[0.22em] text-[#cf342e] uppercase mb-2"
-              style={{ fontFamily: '"Cinzel", Georgia, serif' }}
-            >
-              {ending.title}
-            </h2>
-            <p
-              className="text-base text-[#b8afa2] max-w-2xl mx-auto mb-4"
-              style={{ fontFamily: '"EB Garamond", Georgia, serif' }}
-            >
-              {ending.description}
-            </p>
-            <button
-              type="button"
-              onClick={onExitMenu}
-              className="px-6 py-2.5 border border-white/15 bg-white/[0.04] hover:bg-red-950/50 hover:border-red-700/60 text-xs tracking-[0.2em] uppercase text-[#e4dccf] transition-colors cursor-pointer"
-              style={{ fontFamily: '"IBM Plex Mono", monospace' }}
-            >
-              Return to Main Menu
-            </button>
-          </div>
-        ) : (
-          <div
-            className={`pointer-events-auto flex flex-col gap-2 transition-opacity duration-200 ${
-              reveal >= 1 ? 'opacity-100' : 'opacity-45'
-            }`}
-            onMouseLeave={onClearHover}
-          >
-            {choices.map((choice, idx) => {
-              const active = idx === selectedChoice;
-              const weight = choice.presentation?.weight;
-              return (
-                <button
-                  key={`${snapshot.sceneId}-${idx}`}
-                  type="button"
-                  onMouseEnter={() => onSelectChoice(idx)}
-                  onFocus={() => onSelectChoice(idx)}
-                  onClick={() => onChoose(idx)}
-                  className={`group w-full text-left px-5 py-3 border transition-all duration-150 flex items-center justify-between gap-4 cursor-pointer ${
-                    active
-                      ? weight === 'forbidden'
-                        ? 'bg-[#3d0a0a]/85 border-red-600/75 text-[#f2e8dc]'
-                        : 'bg-[#2a0c0c]/80 border-[#962925]/80 text-[#f0e6d8]'
-                      : 'bg-black/78 border-white/10 text-[#aea396] hover:text-[#ece3d6]'
-                  }`}
-                >
-                  <span
-                    className="text-[1.12rem] leading-snug"
-                    style={{ fontFamily: '"EB Garamond", Georgia, serif' }}
-                  >
-                    {choice.text}
-                  </span>
-                  <span
-                    className={`text-[11px] tracking-[0.18em] uppercase shrink-0 transition-opacity ${
-                      active ? 'opacity-85 text-red-300' : 'opacity-0 group-hover:opacity-60'
-                    }`}
-                    style={{ fontFamily: '"IBM Plex Mono", monospace' }}
-                  >
-                    {weight === 'forbidden' ? 'Risk' : 'Choose'}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
         )}
-
-        {/* Inventory Footer (clean unboxed text) */}
-        {state.inventory.length > 0 && (
-          <div
-            className="text-xs tracking-[0.14em] text-[#a69582] uppercase pt-0.5 truncate"
-            style={{ fontFamily: '"IBM Plex Mono", monospace' }}
-          >
-            Carrying: {state.inventory.map(formatItemName).join('  /  ')}
-          </div>
+        {noticeText && !subliminalText && (
+          <p className="pointer-events-none mt-auto mb-2 font-['IBM_Plex_Mono',monospace] text-[11px] tracking-[0.24em] text-[#d9b89c]/90 uppercase drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+            {noticeText}
+          </p>
         )}
       </div>
 
-      {/* Collapsible Case Log Drawer */}
-      {logOpen && (
-        <aside className="pointer-events-auto absolute top-14 right-9 bottom-8 w-80 sm:w-96 border border-white/15 bg-black/92 backdrop-blur-md flex flex-col z-30">
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/10">
-            <h3
-              className="text-xs tracking-[0.2em] uppercase text-[#d8cfc2]"
-              style={{ fontFamily: '"Cinzel", Georgia, serif' }}
+      {/* Bottom narrative & choices */}
+      <section
+        className="pointer-events-auto bg-gradient-to-t from-black/96 via-black/84 to-transparent px-12 pt-10 pb-6"
+        onClick={() => {
+          if (reveal < 1) director.skipReveal();
+        }}
+      >
+        <div className="mx-auto max-w-[980px]">
+          {scene.speaker && (
+            <div className="mb-1.5 font-['Cinzel',Georgia,serif] text-[13px] font-semibold tracking-[0.24em] text-[#cf4e44] uppercase">
+              {scene.speaker}
+            </div>
+          )}
+
+          <p className="min-h-[68px] font-['EB_Garamond',Georgia,serif] text-[22px] leading-[1.45] text-[#e8e0d3]">
+            {renderedBody}
+            {reveal < 1 && (
+              <span className="ml-1 inline-block h-[16px] w-[2px] animate-pulse bg-[#c7493f] align-middle" />
+            )}
+          </p>
+
+          {scene.ending ? (
+            <div className="mt-5 border-t border-white/12 pt-4">
+              <div className="font-['Cinzel',Georgia,serif] text-lg tracking-[0.22em] text-[#d95046] uppercase">
+                {scene.ending.title}
+              </div>
+              <p className="mt-1 font-['EB_Garamond',Georgia,serif] text-lg text-[#c7beb0]">
+                {scene.ending.description}
+              </p>
+
+              <div className="mt-3 flex flex-wrap items-center gap-4 font-['IBM_Plex_Mono',monospace] text-[11px] tracking-[0.14em] text-[#8f887b] uppercase tabular-nums">
+                <span>ROOMS EXPLORED {visitedCount}</span>
+                <span>·</span>
+                <span>PEAK THREAT {romanThreat(threat)}/V</span>
+                <span>·</span>
+                <span>ITEMS {state.inventory.length}</span>
+                <span>·</span>
+                <span>CLUES UNCOVERED {discoveredClues.length}</span>
+              </div>
+
+              <div className="mt-4 flex items-center gap-7">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    director.restartStory();
+                  }}
+                  className="font-['Cinzel',Georgia,serif] text-sm tracking-[0.2em] text-[#f0e7d8] underline decoration-[#b5372f] underline-offset-4 transition-colors hover:text-[#eb6256]"
+                >
+                  PLAY AGAIN
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    director.exitToMenu();
+                  }}
+                  className="font-['Cinzel',Georgia,serif] text-sm tracking-[0.2em] text-[#a79f91] transition-colors hover:text-[#e8dfd0]"
+                >
+                  EXIT TO MENU [ENTER]
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div
+              className="mt-4 border-t border-white/10 pt-3"
+              onMouseLeave={() => director.clearHover()}
             >
-              Case Log
-            </h3>
+              {reveal < 1 ? (
+                <div className="font-['IBM_Plex_Mono',monospace] text-[11px] tracking-[0.18em] text-[#888075] uppercase">
+                  CLICK OR PRESS ENTER TO SKIP
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  {choices.map((choice, idx) => {
+                    const active = idx === selectedChoice;
+                    return (
+                      <button
+                        key={`${choice.goto}-${idx}`}
+                        type="button"
+                        onMouseEnter={() => director.selectChoice(idx)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          director.choose(idx);
+                        }}
+                        className={`flex w-full items-baseline gap-3 px-2 py-1 text-left transition-colors duration-150 ${
+                          active ? 'bg-[#821818]/24' : 'hover:bg-white/[0.04]'
+                        }`}
+                      >
+                        <span className="font-['IBM_Plex_Mono',monospace] text-[11px] tabular-nums text-[#8a8278]">
+                          [{idx + 1}]
+                        </span>
+                        <span
+                          className={`font-['EB_Garamond',Georgia,serif] text-[19px] ${weightColor(
+                            choice.presentation?.weight,
+                            active,
+                          )}`}
+                        >
+                          {choice.text}
+                        </span>
+                      </button>
+                    );
+                  })}
+
+                  <div className="flex h-5 items-center justify-between pt-1">
+                    <span className="font-['EB_Garamond',Georgia,serif] text-sm italic text-[#c45b52]/95">
+                      {hoverWhisper ?? ''}
+                    </span>
+                    {hasHiddenClue && !currentClueFound && (
+                      <span className="font-['IBM_Plex_Mono',monospace] text-[10px] tracking-[0.16em] text-[#7c8c89]/80 uppercase">
+                        SWEEP LIGHT TO INSPECT THE ROOM
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Case Log Drawer */}
+      {logOpen && (
+        <aside className="pointer-events-auto absolute inset-y-0 right-0 z-20 flex w-[420px] flex-col border-l border-white/10 bg-[#08080a]/96 p-6 backdrop-blur-sm">
+          <div className="flex items-center justify-between border-b border-white/10 pb-3">
+            <h2 className="font-['Cinzel',Georgia,serif] text-base tracking-[0.22em] text-[#e0d7c9] uppercase">
+              CASE LOG
+            </h2>
             <button
               type="button"
               onClick={() => setLogOpen(false)}
-              className="text-[#9e9386] hover:text-white transition-colors cursor-pointer"
-              aria-label="Close Log"
+              className="font-['IBM_Plex_Mono',monospace] text-[11px] tracking-[0.16em] text-[#9b9386] hover:text-[#eee6d8]"
             >
-              <X className="w-4 h-4" />
+              CLOSE [TAB]
             </button>
           </div>
-          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+
+          <div className="mt-3 flex items-center gap-3 font-['IBM_Plex_Mono',monospace] text-[11px] tracking-[0.14em] text-[#8d867a] uppercase tabular-nums">
+            <span>EVENTS {state.history.length}</span>
+            <span>·</span>
+            <span>CLUES {discoveredClues.length}</span>
+            <span>·</span>
+            <span>ITEMS {state.inventory.length}</span>
+          </div>
+
+          {discoveredClues.length > 0 && (
+            <div className="mt-4 border-b border-white/10 pb-3">
+              <div className="font-['IBM_Plex_Mono',monospace] text-[10px] tracking-[0.18em] text-[#8aa5a1] uppercase">
+                LIGHT-REVEALED OBSERVATIONS
+              </div>
+              <ul className="mt-2 space-y-1.5">
+                {discoveredClues.map((c, idx) => (
+                  <li key={`${c.scene}-${idx}`} className="font-['EB_Garamond',Georgia,serif] text-[15px] text-[#c7d3cf]">
+                    <span className="font-['IBM_Plex_Mono',monospace] text-[10px] text-[#7c8a87] uppercase mr-2">
+                      {c.scene}:
+                    </span>
+                    {c.detail}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="mt-4 flex-1 space-y-4 overflow-y-auto pr-2">
             {state.history.length === 0 ? (
-              <p
-                className="text-sm italic text-[#8a8076]"
-                style={{ fontFamily: '"EB Garamond", Georgia, serif' }}
-              >
-                No decisions recorded yet.
+              <p className="font-['EB_Garamond',Georgia,serif] text-lg italic text-[#7a7368]">
+                No entries logged yet.
               </p>
             ) : (
-              state.history.map((entry, idx) => (
-                <div key={idx} className="border-b border-white/8 pb-3 last:border-0">
+              [...state.history].reverse().map((entry, idx) => (
+                <div key={`${entry.scene}-${idx}`} className="border-b border-white/8 pb-3">
                   {entry.speaker && (
-                    <div
-                      className="text-[11px] tracking-[0.18em] uppercase text-red-400/90 mb-1"
-                      style={{ fontFamily: '"Cinzel", Georgia, serif' }}
-                    >
+                    <div className="font-['Cinzel',Georgia,serif] text-[11px] tracking-[0.18em] text-[#b4433b] uppercase">
                       {entry.speaker}
                     </div>
                   )}
                   {entry.text && (
-                    <p
-                      className="text-sm text-[#c4bab0] leading-relaxed mb-1.5"
-                      style={{ fontFamily: '"EB Garamond", Georgia, serif' }}
-                    >
+                    <p className="mt-1 font-['EB_Garamond',Georgia,serif] text-[16px] leading-snug text-[#bbb2a3]">
                       {entry.text}
                     </p>
                   )}
-                  <div
-                    className="text-[11px] tracking-[0.08em] text-[#9c4c47]"
-                    style={{ fontFamily: '"IBM Plex Mono", monospace' }}
-                  >
-                    → {entry.choice}
+                  <div className="mt-1.5 font-['IBM_Plex_Mono',monospace] text-[11px] text-[#9a7e67]">
+                    &gt; {entry.choice}
                   </div>
                 </div>
               ))

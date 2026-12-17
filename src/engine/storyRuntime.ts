@@ -61,22 +61,22 @@ export interface SceneAudioFX {
 export interface SceneCharacterFX {
   id?: string;
   pose?: 'standing' | 'tilted' | 'kneeling' | 'mirror' | 'looming' | 'silhouette';
-  distance?: number; // 0 (close) to 1 (far)
+  distance?: number;
   glitchOnBlink?: boolean;
   eyeGlow?: boolean;
   entrance?: 'materialize' | 'flicker_in' | 'mirror_step' | 'loom';
 }
 
 export interface SceneCue {
-  atReveal?: number; // 0..1 text reveal threshold
-  atTime?: number; // seconds after entering scene
+  atReveal?: number;
+  atTime?: number;
   sound?: string;
   pan?: number;
   volume?: number;
   glitch?: number;
-  flash?: string; // color hex/rgba
-  apparition?: number; // seconds
-  whisperOverlay?: string; // brief subliminal text flash
+  flash?: string;
+  apparition?: number;
+  whisperOverlay?: string;
 }
 
 export interface ScenePresentation {
@@ -107,7 +107,7 @@ export interface ScenePresentation {
   };
   audioFx?: SceneAudioFX;
   cues?: SceneCue[];
-  hiddenDetail?: string; // revealed by sweeping the flashlight across the scene
+  hiddenDetail?: string;
 }
 
 export interface ChoicePresentation {
@@ -186,15 +186,9 @@ export class StoryError extends Error {
 
 export function conditionOk(condition: StoryCondition | undefined, state: StoryState): boolean {
   if (!condition) return true;
-  if (condition.all) {
-    return condition.all.every((c) => conditionOk(c, state));
-  }
-  if (condition.any) {
-    return condition.any.some((c) => conditionOk(c, state));
-  }
-  if (condition.not) {
-    return !conditionOk(condition.not, state);
-  }
+  if (condition.all) return condition.all.every((c) => conditionOk(c, state));
+  if (condition.any) return condition.any.some((c) => conditionOk(c, state));
+  if (condition.not) return !conditionOk(condition.not, state);
   if (condition.var !== undefined) {
     const actual = state.variables[condition.var] ?? 0;
     const expected = condition.value;
@@ -218,12 +212,8 @@ export function conditionOk(condition: StoryCondition | undefined, state: StoryS
         return false;
     }
   }
-  if (condition.has_item !== undefined) {
-    return state.inventory.includes(condition.has_item);
-  }
-  if (condition.has_flag !== undefined) {
-    return state.flags.includes(condition.has_flag);
-  }
+  if (condition.has_item !== undefined) return state.inventory.includes(condition.has_item);
+  if (condition.has_flag !== undefined) return state.flags.includes(condition.has_flag);
   return false;
 }
 
@@ -278,9 +268,7 @@ export class Story {
     const scene = this.data.scenes[state.scene];
     state.visits[state.scene] = (state.visits[state.scene] ?? 0) + 1;
     const actions = scene.on_enter ?? {};
-    for (const [k, v] of Object.entries(actions.set ?? {})) {
-      state.variables[k] = v;
-    }
+    for (const [k, v] of Object.entries(actions.set ?? {})) state.variables[k] = v;
     for (const [k, v] of Object.entries(actions.add ?? {})) {
       state.variables[k] = (state.variables[k] ?? 0) + v;
     }
@@ -289,9 +277,7 @@ export class Story {
         if (!state.flags.includes(f)) state.flags.push(f);
       }
     }
-    if (scene.ending) {
-      state.ending = scene.ending;
-    }
+    if (scene.ending) state.ending = scene.ending;
   }
 
   choose(state: StoryState, index: number): { scene: StorySceneDef; choice: StoryChoice } {
@@ -317,20 +303,14 @@ export class Story {
     }
 
     for (const item of choice.give ?? []) {
-      if (!state.inventory.includes(item)) {
-        state.inventory.push(item);
-      }
+      if (!state.inventory.includes(item)) state.inventory.push(item);
     }
-
     for (const item of choice.remove ?? []) {
       const idx = state.inventory.indexOf(item);
       if (idx !== -1) state.inventory.splice(idx, 1);
     }
-
     for (const flag of choice.flags ?? []) {
-      if (!state.flags.includes(flag)) {
-        state.flags.push(flag);
-      }
+      if (!state.flags.includes(flag)) state.flags.push(flag);
     }
 
     state.scene = choice.goto;

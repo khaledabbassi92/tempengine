@@ -62,15 +62,32 @@ export class AudioManager {
   private heartbeatPhase = 0;
   private orbitTime = 0;
   private unlocked = false;
+  private muted = false;
 
   constructor(settings: GameSettings) {
     this.settings = settings;
   }
 
+  public isUnlocked(): boolean {
+    return this.unlocked;
+  }
+
+  public isMuted(): boolean {
+    return this.muted;
+  }
+
+  public toggleMute(): boolean {
+    this.muted = !this.muted;
+    this.applyVolumes();
+    return this.muted;
+  }
+
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
 
@@ -93,7 +110,6 @@ export class AudioManager {
       this.musicBus.connect(this.musicFilter);
       this.musicFilter.connect(this.masterGain);
 
-      // Spatial echo send for horror ambience
       this.musicFilter.connect(this.delayNode);
       this.delayNode.connect(this.delayFeedback);
       this.delayFeedback.connect(this.delayNode);
@@ -121,7 +137,6 @@ export class AudioManager {
     }
     this.unlocked = ctx.state === 'running';
     if (this.unlocked) {
-      // Start any loops that were queued before user gesture
       for (const [name, cfg] of this.desiredLoops.entries()) {
         if (!this.loops.has(name) && this.buffers.has(name)) {
           this.startLoopNode(name, cfg.gain, cfg.fadeMs);
@@ -145,14 +160,13 @@ export class AudioManager {
             const arr = await resp.arrayBuffer();
             const decoded = await ctx.decodeAudioData(arr);
             this.buffers.set(name, decoded);
-            // If this sound was already queued as a loop, spin it up now
             const desired = this.desiredLoops.get(name);
             if (desired && this.unlocked && !this.loops.has(name)) {
               this.startLoopNode(name, desired.gain, desired.fadeMs);
             }
           }
         } catch {
-          // Graceful degradation if audio decoding fails
+          // ignore decode issues
         }
       }
       onProgress?.('', names.length, names.length);
@@ -162,6 +176,7 @@ export class AudioManager {
   }
 
   private volumeFor(category: 'music' | 'sfx'): number {
+    if (this.muted) return 0;
     return (
       this.settings.master_volume *
       (category === 'music' ? this.settings.music_volume : this.settings.sfx_volume)
@@ -171,15 +186,10 @@ export class AudioManager {
   public applyVolumes(): void {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    if (this.masterGain) {
-      this.masterGain.gain.setTargetAtTime(this.settings.master_volume, now, 0.03);
-    }
-    if (this.musicBus) {
-      this.musicBus.gain.setTargetAtTime(this.settings.music_volume, now, 0.03);
-    }
-    if (this.sfxBus) {
-      this.sfxBus.gain.setTargetAtTime(this.settings.sfx_volume, now, 0.03);
-    }
+    const master = this.muted ? 0 : this.settings.master_volume;
+    if (this.masterGain) this.masterGain.gain.setTargetAtTime(master, now, 0.03);
+    if (this.musicBus) this.musicBus.gain.setTargetAtTime(this.settings.music_volume, now, 0.03);
+    if (this.sfxBus) this.sfxBus.gain.setTargetAtTime(this.settings.sfx_volume, now, 0.03);
   }
 
   public setSceneAudioFx(fx: SceneAudioFX = {}, threat = 1): void {
@@ -291,7 +301,7 @@ export class AudioManager {
         loop.gainNode.gain.exponentialRampToValueAtTime(0.0001, now + dur);
         loop.source.stop(now + dur + 0.05);
       } catch {
-        // ignore stopped nodes
+        // ignore
       }
       this.loops.delete(name);
     }
@@ -331,7 +341,6 @@ export class AudioManager {
   public update(dt: number): void {
     this.orbitTime += dt;
 
-    // Spatial orbit panning for eerie surround movement
     if (this.ctx && this.currentAudioFx.spatialOrbit) {
       let idx = 0;
       for (const loop of this.loops.values()) {
@@ -341,7 +350,6 @@ export class AudioManager {
       }
     }
 
-    // Dynamic heartbeat synthesis when heartbeatBpm is active
     const bpm = this.currentAudioFx.heartbeatBpm ?? 0;
     if (bpm > 0 && this.ctx && this.ctx.state === 'running') {
       const beatInterval = 60 / bpm;

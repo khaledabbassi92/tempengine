@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+python_port/.venv/
+python_port/**/__pycache__/
+python_port/saves/slot_*.json

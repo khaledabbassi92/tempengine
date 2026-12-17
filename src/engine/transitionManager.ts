@@ -9,7 +9,7 @@ export class TransitionManager {
   private dIn = 0.7;
   private hold = 0.06;
   private callback: (() => void) | null = null;
-  private progress = 0; // 0 = clear, 1 = covered
+  private progress = 0;
   private style: TransitionStyle = 'fade';
 
   public get blocking(): boolean {
@@ -87,7 +87,6 @@ export class TransitionManager {
         ctx.fill('evenodd');
         break;
       }
-
       case 'shutter_slam': {
         const barH = (H / 2) * p;
         ctx.fillStyle = '#030304';
@@ -100,7 +99,6 @@ export class TransitionManager {
         }
         break;
       }
-
       case 'phosphor_burn': {
         if (p < 0.65) {
           const k = p / 0.65;
@@ -124,7 +122,6 @@ export class TransitionManager {
         }
         break;
       }
-
       case 'vhs_tear':
       case 'static_cut': {
         ctx.fillStyle = `rgba(3, 3, 5, ${Math.min(1, p * 1.15)})`;
@@ -141,9 +138,15 @@ export class TransitionManager {
         }
         break;
       }
-
       case 'blood_veil': {
-        const grad = ctx.createRadialGradient(W / 2, H / 2, W * 0.08 * (1 - p), W / 2, H / 2, W * 0.72);
+        const grad = ctx.createRadialGradient(
+          W / 2,
+          H / 2,
+          W * 0.08 * (1 - p),
+          W / 2,
+          H / 2,
+          W * 0.72,
+        );
         grad.addColorStop(0, `rgba(18, 2, 3, ${p * 0.88})`);
         grad.addColorStop(0.55, `rgba(75, 6, 8, ${Math.min(1, p * 1.1)})`);
         grad.addColorStop(1, `rgba(3, 1, 2, ${Math.min(1, p * 1.25)})`);
@@ -151,7 +154,6 @@ export class TransitionManager {
         ctx.fillRect(0, 0, W, H);
         break;
       }
-
       case 'fade':
       default: {
         ctx.fillStyle = `rgba(0, 0, 0, ${p})`;
